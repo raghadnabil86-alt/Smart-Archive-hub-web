@@ -3,299 +3,427 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>:root{color-scheme:light}html{-webkit-text-size-adjust:100%}body{margin:0;font-size:14px}</style>
+<script>try{var t=localStorage.getItem("sah.theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <title>Smart Archive Hub</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Web dashboard for Smart Archive Hub, an IoT and AI-camera monitoring system for three heritage storage rooms: paper archive, film vault and paintings store. Shows live temperature, humidity, light, flame and camera alarms per room with charts, event log. Looks like an environmental monitoring control room dashboard.">
+<meta name="claude:search" content="Dashboard for Smart Archive Hub, a monitoring system for three heritage storage rooms (paper archive, film vault, paintings store). Live temperature, humidity, light and AI camera alarms per room, with trend charts, statistics, histogram, scatter plot, compliance and limit forecasts. Clean warm-neutral style with IBM Plex type, similar to a smart home sensor dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Layout concept: control-room dashboard. Left rail of rooms with live status, main stage with a global alarm banner,
-   then per-room instrument panels. Dark palette mirrors the desktop app; light palette is a cool paper grey. */
+/* Layout concept: one status banner, four reading tiles, trend charts, then an analysis block (statistics, histogram, scatter),
+   logs last. Same tokens as the Smart Hub dashboard: warm neutrals, IBM Plex, orange = temperature, blue = humidity, violet = light.
+   Status colours (good / warn / serious / critical) mark state only and always come with an icon or label. */
 :root{
-  --bg:#e9edf2; --panel:#f5f7fa; --card:#ffffff; --line:#d3d9e2; --muted:#586377; --text:#111827;
-  --accent:#1f56d6; --accent-soft:#e3ebfd; --ok:#0b8a5f; --warn:#a96300; --crit:#cf2b2b; --info:#1f56d6;
-  --ok-soft:#dcf3ea; --warn-soft:#fbeed2; --crit-soft:#fadcdc;
-  --f-display:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:light;
+  --page:#f9f9f7;--surface:#fcfcfb;--surface-2:#f2f2ee;--ink:#0b0b0b;--ink-2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);
+  --temp:#eb6834;--hum:#2a78d6;--gas:#6250d6;
+  --good:#0ca30c;--warn:#fab219;--serious:#ec835a;--critical:#d03b3b;
+  --tip-shadow:0 6px 20px rgba(11,11,11,.14);
+  --font-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --radius:14px;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0c0e16; --panel:#121520; --card:#1a1e2b; --line:#2c3345; --muted:#97a3b8; --text:#f1f5f9;
-    --accent:#6ba3ff; --accent-soft:#1c2a4a; --ok:#2fd39b; --warn:#f5a623; --crit:#ff6464; --info:#6ba3ff;
-    --ok-soft:#10372c; --warn-soft:#3b2c0e; --crit-soft:#431a1d; color-scheme:dark;
-  }
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#222220;--ink:#f0efec;--ink-2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);
+    --temp:#d95926;--hum:#3987e5;--gas:#9085e9;--tip-shadow:0 6px 20px rgba(0,0,0,.5)}
 }
-:root[data-theme="dark"]{
-  --bg:#0c0e16; --panel:#121520; --card:#1a1e2b; --line:#2c3345; --muted:#97a3b8; --text:#f1f5f9;
-  --accent:#6ba3ff; --accent-soft:#1c2a4a; --ok:#2fd39b; --warn:#f5a623; --crit:#ff6464; --info:#6ba3ff;
-  --ok-soft:#10372c; --warn-soft:#3b2c0e; --crit-soft:#431a1d; color-scheme:dark;
-}
-*{box-sizing:border-box}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#222220;--ink:#f0efec;--ink-2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);
+  --temp:#d95926;--hum:#3987e5;--gas:#9085e9;--tip-shadow:0 6px 20px rgba(0,0,0,.5)}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:14px;line-height:1.5;
-  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2,h3{font-family:var(--f-display);margin:0;font-weight:700;text-wrap:balance}
-.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,ol,ul{margin:0}
+ol,ul{padding:0;list-style:none}
 a{color:inherit;text-decoration:none}
-button,select,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:var(--font-mono)}.muted{color:var(--muted)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.icon{display:block;flex:none}
 
-/* header */
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:16px;max-width:1360px;margin:0 auto}
-.brand{display:flex;align-items:center;gap:12px;min-width:0;margin-right:auto}
-.logo{width:36px;height:36px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}
-.logo svg{width:20px;height:20px}
-.brand h1{font-size:19px;letter-spacing:-.01em}
-.brand p{margin:0;color:var(--muted);font-size:12px}
-.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12px;background:var(--panel);color:var(--muted)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-.dot.ok{background:var(--ok)}.dot.info{background:var(--info)}.dot.warning{background:var(--warn)}.dot.critical{background:var(--crit)}.dot.off{background:var(--muted)}
-.btn{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer;font-weight:500}
-.btn:hover{border-color:var(--accent)}
-.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-
-/* shell */
-.shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;max-width:1360px;margin:0 auto;padding-bottom:48px}
-.rail{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px;align-self:start}
-.rail .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 12px 4px}
-.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;border:1px solid transparent;color:var(--muted);font-weight:500;min-width:0}
-.nav:hover{background:var(--panel)}
-.nav[aria-current="page"]{background:var(--card);border-color:var(--line);color:var(--text)}
-.nav .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav .cnt{font-family:var(--f-mono);font-size:11px;background:var(--crit-soft);color:var(--crit);border-radius:99px;padding:0 7px}
-.stage{min-width:0;display:flex;flex-direction:column;gap:18px}
-
-/* banner */
-.banner{border:1px solid var(--line);border-left-width:5px;border-radius:12px;background:var(--card);padding:14px 18px;display:flex;flex-direction:column;gap:8px}
-.banner.ok{border-left-color:var(--ok)}.banner.info{border-left-color:var(--info)}.banner.warning{border-left-color:var(--warn);background:var(--warn-soft)}.banner.critical{border-left-color:var(--crit);background:var(--crit-soft)}
-.banner h2{font-size:16px;display:flex;align-items:center;gap:10px}
-.banner .tags{display:flex;flex-wrap:wrap;gap:6px}
-.tag{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;background:var(--card);color:var(--text)}
-.tag.warning{border-color:var(--warn);color:var(--warn)}.tag.critical{border-color:var(--crit);color:var(--crit)}.tag.info{border-color:var(--info);color:var(--info)}
-@media (prefers-reduced-motion:no-preference){.banner.critical .dot{animation:pulse 1.1s ease-in-out infinite}}
-@keyframes pulse{50%{opacity:.25}}
-
-/* panels */
-.grid{display:grid;gap:16px}
-.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
-.panel>h3{font-size:14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.panel>h3 small{font-family:var(--f-body);font-weight:400;color:var(--muted);font-size:12px}
-.pill{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.pill.ok{color:var(--ok)}.pill.info{color:var(--info)}.pill.warning{color:var(--warn)}.pill.critical{color:var(--crit)}.pill.off{color:var(--muted)}
-
-/* room card */
-.rcard{display:flex;flex-direction:column;gap:12px;border-width:2px}
-.rcard.warning{border-color:var(--warn)}.rcard.critical{border-color:var(--crit)}.rcard.info{border-color:var(--info)}
-.rhead{display:flex;align-items:center;gap:10px}
-.rhead h3{font-size:16px;flex:1;min-width:0}
-.note{color:var(--muted);font-size:12px;margin:0}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.metric{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center}
-.metric span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.metric b{font-family:var(--f-mono);font-size:15px;font-weight:500}
-.metric.bad b{color:var(--warn)}.metric.stale b{color:var(--muted)}
-.alist{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
-.alist li{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--panel)}
-.alist li.warning{background:var(--warn-soft)}.alist li.critical{background:var(--crit-soft)}.alist li.info{background:var(--accent-soft)}
-.alist .c{font-family:var(--f-mono);font-size:11px;font-weight:500;padding-top:2px;white-space:nowrap}
-.alist li.warning .c{color:var(--warn)}.alist li.critical .c{color:var(--crit)}.alist li.info .c{color:var(--info)}
-.alist .t{min-width:0;overflow-wrap:anywhere}
-.empty{color:var(--muted);font-size:13px;padding:8px 2px}
-.rfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
-.go{color:var(--accent);font-weight:600}
-
-/* room view */
-.rtitle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
-.rtitle h2{font-size:24px}
-.sensor .val{font-family:var(--f-mono);font-size:34px;font-weight:500;line-height:1.1}
-.sensor .val small{font-size:15px;color:var(--muted)}
-.sensor.bad .val{color:var(--warn)}.sensor.stale .val{color:var(--muted)}
-.sensor .range{font-size:12px;color:var(--muted);margin:2px 0 12px}
-.gauge{position:relative;height:8px;border-radius:5px;background:var(--line)}
-.gauge .safe{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.35;border-radius:5px}
-.gauge .mark{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--text)}
-.gauge .mark.bad{background:var(--warn)}
-.gscale{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:10px;color:var(--muted);margin-top:6px}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px 14px}
-.kv div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.kv div b{font-family:var(--f-mono);font-weight:500;font-size:15px}
-.kv .y b{color:var(--crit)}
-.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-.vtile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
-.vtile span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block}
-.vtile b{font-family:var(--f-mono);font-weight:500;font-size:20px}
-.vtile.hit{border-color:var(--crit);background:var(--crit-soft)}.vtile.hit b{color:var(--crit)}
-.vtile.mo.hit{border-color:var(--info);background:var(--accent-soft)}.vtile.mo.hit b{color:var(--info)}
-.hint{font-size:12px;color:var(--muted);margin:10px 0 0}
-svg.chart{width:100%;height:auto;display:block;overflow:visible}
-svg.chart .gl{stroke:var(--line);stroke-width:1}
-svg.chart text{fill:var(--muted);font-family:var(--f-mono);font-size:12px}
-svg.chart .band{fill:var(--ok);opacity:.1}
-svg.chart .lim{stroke:var(--warn);stroke-width:1;stroke-dasharray:4 3}
-svg.chart .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-svg.chart .area{fill:var(--accent);opacity:.1}
-.cstats{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
-.cstats b{color:var(--text);font-family:var(--f-mono);font-weight:500}
-
-/* logs */
-.tablewrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-td.m{font-family:var(--f-mono);font-size:12px;white-space:nowrap}
-tr:last-child td{border-bottom:0}
-.lv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.filters select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
-
-/* about */
-.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
-.node{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel)}
-.node h4{margin:0 0 4px;font-family:var(--f-display);font-size:14px}
-.node p{margin:0;color:var(--muted);font-size:12px}
-.arr{align-self:center;font-family:var(--f-mono);color:var(--muted);font-size:11px;text-align:center;max-width:110px}
-.prose{max-width:70ch;margin:0 0 10px;color:var(--text)}
-.prose.m{color:var(--muted)}
-
-@media (max-width:900px){
-  .shell{grid-template-columns:minmax(0,1fr);gap:12px}
-  .rail{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px}
-  .rail .lbl{display:none}
-  .nav{flex:none;border-color:var(--line);background:var(--panel)}
-  .flow{grid-template-columns:1fr}
-  .arr{max-width:none}
-}
+/* top bar + nav */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;max-width:1180px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand h1{font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.brand-sub{color:var(--ink-2);font-size:13px}
+.brand-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--surface)}
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.pill{--tone:var(--muted);display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-size:13px;font-weight:500;white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--tone)}
+.pill[data-state="live"]{--tone:var(--good)}.pill[data-state="stale"]{--tone:var(--warn)}.pill[data-state="error"]{--tone:var(--critical)}
+.pill[data-state="live"] .dot{animation:beat 2s ease-in-out infinite}
+@keyframes beat{50%{opacity:.35}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font:500 13px/1 var(--font-sans);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--surface-2)}
+.btn-icon{width:34px;padding:0}
+.nav{max-width:1180px;margin:0 auto;padding:6px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.nav-in{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.nav a{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:9px;color:var(--ink-2);font-size:13px;font-weight:500;position:relative}
+.nav a:hover{color:var(--ink)}
+.nav a[aria-current="page"]{background:var(--ink);color:var(--surface)}
 .nav .sn{display:none}
-@media (max-width:700px){
-  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-  .top{padding-block:12px;gap:8px 12px}
-  .brand h1{font-size:17px}.brand p{display:none}
-  .btn,.chip{min-height:36px}
-  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:20;flex-direction:row;justify-content:space-around;gap:0;overflow:visible;
-    background:var(--panel);border-top:1px solid var(--line);
-    padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
-  .nav{flex:1;flex-direction:column;gap:2px;padding:6px 2px;min-height:52px;justify-content:center;position:relative;background:none;border:0;font-size:10.5px}
-  .nav[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
-  .nav .nm{display:none}.nav .sn{display:block}
-  .nav .dot{position:absolute;top:8px;left:calc(50% - 20px)}
-  .nav .cnt{position:absolute;top:2px;right:calc(50% - 30px);font-size:10px;padding:0 5px}
-  .panel{padding:14px}
-  .rtitle h2{font-size:21px}
-  .sensor .val{font-size:30px}
-  .g3,.g2{grid-template-columns:minmax(0,1fr)}
-  .banner{padding:12px 14px}
-  select,button,a.go{min-height:40px}
-  td,th{padding:6px 8px}
+.nav .d{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.nav .d.safe{background:var(--good)}.nav .d.warn{background:var(--warn)}.nav .d.danger{background:var(--critical)}
+.nav .cnt{font:500 11px var(--font-mono);background:var(--critical);color:#fff;border-radius:99px;padding:0 6px}
+
+/* page */
+.page{display:grid;gap:16px;max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.card{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.eyebrow{color:var(--ink-2);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+
+/* hero */
+.hero{--tone:var(--muted);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px 40px;padding:28px;transition:background .3s,border-color .3s}
+.hero[data-level="safe"]{--tone:var(--good)}.hero[data-level="warn"]{--tone:var(--warn)}.hero[data-level="stale"]{--tone:var(--serious)}
+.hero[data-level="danger"]{--tone:var(--critical);background:color-mix(in srgb,var(--critical) 9%,var(--surface));border-color:color-mix(in srgb,var(--critical) 50%,var(--border))}
+.hero-status{display:flex;gap:18px;align-items:flex-start;min-width:0}
+.status-icon{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--tone) 16%,var(--surface));color:var(--tone)}
+.hero[data-level="danger"] .status-icon{animation:alarm 1.2s ease-in-out infinite}
+@keyframes alarm{50%{transform:scale(1.08)}}
+.hero-copy{display:grid;gap:4px;min-width:0}
+.hero-copy h2{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
+.hero-text{color:var(--ink-2);max-width:46ch}
+.hero-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;font-size:12.5px}
+.chip{display:inline-block;max-width:100%;padding:3px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);font:500 12px/1.4 var(--font-mono);overflow-wrap:anywhere}
+.chip.warn{border-color:var(--warn)}.chip.danger{border-color:var(--critical);color:var(--critical)}
+.hero-gas{display:grid;align-content:center;gap:10px;min-width:0}
+.hero-number{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:clamp(56px,9vw,84px);font-weight:600;letter-spacing:-.03em;line-height:1}
+.hero-number.na{color:var(--muted)}
+.hero-unit{color:var(--muted);font-size:15px;font-weight:400;letter-spacing:0}
+.meter{--m:var(--gas);position:relative;height:12px;border-radius:999px;background:color-mix(in srgb,var(--m) 18%,var(--surface))}
+.meter[data-sev="warn"]{--m:var(--warn)}.meter[data-sev="crit"]{--m:var(--critical)}
+.meter-fill{height:100%;width:0;border-radius:999px;background:var(--m);transition:width .5s ease,background .3s}
+.meter-thr{position:absolute;top:-5px;bottom:-5px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+.meter-scale{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11.5px}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tile{--tone:var(--muted);display:flex;gap:14px;align-items:flex-start;min-width:0;padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.tile[data-tone="temp"]{--tone:var(--temp)}.tile[data-tone="hum"]{--tone:var(--hum)}.tile[data-tone="gas"]{--tone:var(--gas)}
+.tile[data-tone="good"]{--tone:var(--good)}.tile[data-tone="warn"]{--tone:var(--warn)}.tile[data-tone="critical"]{--tone:var(--critical)}
+.tile-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:color-mix(in srgb,var(--tone) 15%,var(--surface));color:var(--tone)}
+.tile-body{display:grid;gap:2px;min-width:0}
+.tile-label{color:var(--ink-2);font-size:13px}
+.tile-value{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.tile-value.na{color:var(--muted)}
+.tile-unit{margin-left:3px;color:var(--ink-2);font-size:15px;font-weight:500;letter-spacing:0}
+.tile-sub{color:var(--ink-2);font-size:12.5px}
+.tile-hw{margin-top:4px;color:var(--muted);font-size:11.5px}
+
+/* room cards (overview) */
+.rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.rcard{display:grid;gap:14px;padding:18px;align-content:start}
+.rcard[data-level="warn"]{border-color:color-mix(in srgb,var(--warn) 70%,var(--border))}
+.rcard[data-level="danger"]{border-color:var(--critical);background:color-mix(in srgb,var(--critical) 7%,var(--surface))}
+.rhead{display:flex;align-items:center;gap:10px}
+.rhead .ri{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:color-mix(in srgb,var(--hue) 15%,var(--surface));color:var(--hue)}
+.rhead h3{flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.state{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.state i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.state.safe i{background:var(--good)}.state.warn i{background:var(--warn)}.state.danger i{background:var(--critical)}
+.state.safe{color:var(--good)}.state.danger{color:var(--critical)}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mini div{background:var(--surface-2);border-radius:10px;padding:8px 6px;text-align:center}
+.mini span{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.mini b{font:500 15px var(--font-mono)}
+.mini .na b{color:var(--muted)}.mini .bad b{color:var(--serious)}
+.rfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.go{font-weight:600;color:var(--ink)}
+.go:hover{text-decoration:underline}
+.alist{display:grid;gap:6px}
+.alist li{display:flex;gap:10px;align-items:flex-start;font-size:13px;padding:7px 10px;border-radius:9px;background:var(--surface-2)}
+.alist li.warning{background:color-mix(in srgb,var(--warn) 16%,var(--surface))}
+.alist li.critical{background:color-mix(in srgb,var(--critical) 12%,var(--surface))}
+.alist li.info{background:color-mix(in srgb,var(--hum) 12%,var(--surface))}
+.alist .c{font:500 11.5px var(--font-mono);padding-top:2px;white-space:nowrap}
+.alist .t{min-width:0;overflow-wrap:anywhere}
+.none{color:var(--muted);font-size:13px;padding:2px 0}
+
+/* toolbar + sections */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:8px}
+.toolbar h2{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.toolbar .sub{color:var(--ink-2);font-size:13px;flex-basis:100%;margin-top:-6px}
+.segmented{display:inline-flex;padding:3px;border:1px solid var(--border);border-radius:11px;background:var(--surface)}
+.segmented button{height:30px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:500 13px/1 var(--font-sans);cursor:pointer}
+.segmented button:hover{color:var(--ink)}
+.segmented button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.chart-card,.list-card{padding:20px 20px 12px}
+.list-card{padding-bottom:20px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.card-head h3{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.card-sub{color:var(--ink-2);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.three-col{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.two-col-wide-right{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+
+/* charts */
+.chart{position:relative;height:230px}
+.chart-tall{height:280px}
+.chart-svg{display:block;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.chart-svg .grid{stroke:var(--grid);stroke-width:1}
+.chart-svg .axis{stroke:var(--axis);stroke-width:1}
+.chart-svg .tick{fill:var(--muted);font:400 11px var(--font-mono)}
+.chart-svg .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart-svg .line-hot{fill:none;stroke:var(--critical);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart-svg .area{fill-opacity:.1;stroke:none}
+.chart-svg .lone{}
+.chart-svg .band{fill:var(--good);fill-opacity:.07}
+.chart-svg .lim{stroke:var(--serious);stroke-width:1.25;stroke-dasharray:5 4}
+.chart-svg .lim-label{fill:var(--ink-2);font:500 11px var(--font-sans)}
+.chart-svg .end-dot{stroke:var(--surface);stroke-width:2}
+.chart-svg .anom{fill:none;stroke:var(--critical);stroke-width:1.75}
+.chart-svg .hv-line{stroke:var(--ink-2);stroke-width:1}
+.chart-svg .hv-dot{stroke:var(--surface);stroke-width:2}
+.chart-svg .bar{}
+.chart-svg .bar.out{fill:var(--critical)}
+.chart-svg .pt{fill-opacity:.55}
+.chart-svg .pt.out{fill:var(--critical);fill-opacity:.8}
+.chart-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;pointer-events:none;text-align:center;padding:0 12px}
+.chart-tip{position:absolute;z-index:2;display:grid;gap:2px;min-width:96px;padding:8px 10px;border:1px solid var(--axis);border-radius:10px;background:var(--surface);box-shadow:var(--tip-shadow);pointer-events:none;white-space:nowrap}
+.tip-time{color:var(--muted);font:400 11.5px var(--font-mono)}
+.tip-val{display:flex;align-items:center;gap:7px;font-size:14px}
+.tip-val b{font-weight:600}
+.tip-swatch{width:8px;height:8px;border-radius:50%}
+
+/* analysis */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.stat{padding:18px;display:grid;gap:12px;align-content:start;--tone:var(--muted)}
+.stat[data-tone="temp"]{--tone:var(--temp)}.stat[data-tone="hum"]{--tone:var(--hum)}.stat[data-tone="gas"]{--tone:var(--gas)}
+.stat h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.stat h3 i{width:10px;height:10px;border-radius:3px;background:var(--tone)}
+.stat h3 span{margin-left:auto;font:500 13px var(--font-mono);color:var(--ink-2)}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kv div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kv div b{font:500 15px var(--font-mono)}
+.rows{display:grid;gap:0}
+.rows div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--grid);font-size:13px}
+.rows div span:first-child{color:var(--ink-2)}
+.rows div b{font:500 13px var(--font-mono);text-align:right}
+.rows .good{color:var(--good)}.rows .bad{color:var(--critical)}.rows .mid{color:var(--serious)}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.bar-track{grid-column:1/-1;height:8px;border-radius:99px;background:color-mix(in srgb,var(--critical) 22%,var(--surface))}
+.bar-track i{display:block;height:100%;border-radius:99px;background:var(--good)}
+.bar-row b{font:500 13px var(--font-mono)}
+.comp{display:grid;gap:18px}
+.comp-room{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:12px 18px;align-items:center}
+.comp-room h4{font-size:14px;font-weight:600}
+.cap{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kvgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px}
+.kvgrid div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kvgrid div b{font:500 16px var(--font-mono)}
+.kvgrid .bad b{color:var(--critical)}.kvgrid .na b{color:var(--muted)}
+.vt{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface-2)}
+.vt span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.vt b{font:500 22px var(--font-mono)}
+.vt.na b{color:var(--muted)}.vt.hit{border-color:var(--critical);background:color-mix(in srgb,var(--critical) 10%,var(--surface))}.vt.hit b{color:var(--critical)}
+.vt.mo.hit{border-color:var(--hum);background:color-mix(in srgb,var(--hum) 10%,var(--surface))}.vt.mo.hit b{color:var(--hum)}
+.hint{color:var(--muted);font-size:12.5px;margin-top:10px;max-width:80ch}
+.vgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+
+/* logs + tables */
+.log{display:grid;gap:2px;max-height:440px;overflow-y:auto}
+.log li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--grid)}
+.log li:last-child{border-bottom:0}
+.log-icon{--tone:var(--muted);display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--tone) 15%,var(--surface));color:var(--tone)}
+.log-icon[data-level="good"]{--tone:var(--good)}.log-icon[data-level="warn"]{--tone:var(--warn)}.log-icon[data-level="critical"]{--tone:var(--critical)}
+.log-text{font-size:13.5px;overflow-wrap:anywhere}
+.log-text small{display:block;color:var(--muted);font-size:12px}
+.log-time{color:var(--muted);font:400 12px var(--font-mono)}
+.log-empty{display:block!important;padding:20px 0;color:var(--muted);font-size:13px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:6px 10px;border-bottom:1px solid var(--axis);color:var(--ink-2);font-size:12px;font-weight:500;text-align:left;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--grid);white-space:nowrap;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+td:first-child{font-family:var(--font-mono);color:var(--ink-2)}
+td.wrap{white-space:normal}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filters select{height:34px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font:500 13px var(--font-sans)}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+.node{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-2)}
+.node h4{font-size:14px;margin-bottom:4px}
+.node p{color:var(--ink-2);font-size:12.5px}
+.arr{align-self:center;font:500 11px var(--font-mono);color:var(--muted);text-align:center}
+.foot{padding:4px 2px 0;color:var(--muted);font-size:12.5px;max-width:78ch}
+
+@media (max-width:960px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two-col,.two-col-wide-right,.three-col,.stats,.rooms{grid-template-columns:minmax(0,1fr)}
+  .comp-room{grid-template-columns:repeat(3,minmax(0,1fr))}.comp-room h4{grid-column:1/-1}
 }
-@media (max-width:520px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sensor .val{font-size:28px}}
+@media (max-width:760px){
+  .hero{grid-template-columns:minmax(0,1fr);padding:20px}
+  .hero-copy h2{font-size:24px}
+  .flow{grid-template-columns:1fr}
+}
+@media (max-width:700px){
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  .brand-sub{display:none}
+  .nav{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;max-width:none;padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--border)}
+  .nav-in{display:flex;width:100%;border:0;background:none;padding:0;gap:0;flex-wrap:nowrap}
+  .nav a{flex:1;flex-direction:column;justify-content:center;gap:2px;height:52px;padding:0 2px;font-size:10.5px;min-width:0}
+  .nav a .nm{display:none}.nav a .sn{display:block}
+  .nav a[aria-current="page"]{background:color-mix(in srgb,var(--ink) 9%,var(--surface));color:var(--ink)}
+  .nav .d{position:absolute;top:8px;left:calc(50% - 20px)}
+  .nav .cnt{position:absolute;top:3px;left:calc(50% + 6px);font-size:10px}
+  .btn,.segmented button,.filters select{min-height:38px}
+  .segmented button{padding:0 12px}
+  .vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){
+  .tile{flex-direction:column;gap:10px;padding:14px}
+  .tile-value{font-size:26px}
+  .chart-card,.list-card{padding:16px 12px 10px}.list-card{padding-bottom:16px}
+  .chart-tall{height:240px}
+  .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mini{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 
 </head>
 <body>
-<header class="top">
+<header class="topbar">
   <div class="brand">
-    <div class="logo"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 8l8-4 8 4v11H4z"/><path d="M9 19v-6h6v6M4 8h16"/></svg></div>
-    <div><h1>Smart Archive Hub</h1><p>Heritage storage monitoring · 3 rooms</p></div>
+    <span class="brand-mark" id="logo"></span>
+    <div><h1>Smart Archive Hub</h1><p class="brand-sub">Heritage storage monitoring · 3 rooms</p></div>
   </div>
-  <span class="chip" id="connchip"><i class="dot"></i><span id="conntxt">Connecting…</span></span>
-  <button class="btn" id="themebtn" type="button">Theme</button>
+  <div class="topbar-actions">
+    <div id="conn" class="pill" data-state="connecting" role="status"><span class="dot" aria-hidden="true"></span><span id="connLabel">Connecting</span></div>
+    <button id="themeBtn" class="btn btn-icon" type="button" aria-label="Switch colour theme"></button>
+  </div>
 </header>
-
-<div class="shell">
-  <nav class="rail" id="rail" aria-label="Sections"></nav>
-  <main class="stage">
-    <section id="banner"></section>
-    <section id="view"></section>
-  </main>
-</div>
+<nav id="nav" class="nav" aria-label="Sections"></nav>
+<main class="page" id="page"></main>
 
 <script>
 (function(){
 'use strict';
-/* ---------------- config (mirrors config.py) ---------------- */
-const DEFAULT_URL='https://test-dcf45-default-rtdb.firebaseio.com';
-const STALE_MS=10000, VIS_STALE_MS=8000, WINDOW_MS=5*60*1000;
+/* ================= config (mirrors config.py) ================= */
+const FB_URL='https://test-dcf45-default-rtdb.firebaseio.com';   // change to point at another Firebase project
+const POLL_MS=1000, STALE_MS=10000, VIS_STALE_MS=8000, GAP_MS=12000, MAX_SAMPLES=5400;
+const TS_TOL=15000, DEV_OFF=2*3600*1000;            // ESP32 stamps packets in Egypt local time (UTC+2)
 const RANK={ok:0,info:1,warning:2,critical:3};
-const LVL={ok:'Normal',info:'Notice',warning:'Warning',critical:'Critical'};
-const ICON={
-  paper:'<svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg>',
-  film:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
-  paintings:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>',
-  overview:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
-  log:'<svg class="ico" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
-  about:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'
-};
 const ROOMS=[
-  {id:'paper_archive',slug:'paper',name:'Paper Archive',icon:'paper',temp:[15,26],hum:[30,55],ldr:[100,null],motion:'info',note:'Documents / books — keep cool, moderately dry, dark'},
-  {id:'film_vault',slug:'film',name:'Film Vault',icon:'film',temp:[8,21],hum:[20,50],ldr:[100,null],motion:'info',note:'Film stock — cool & dry (ISO 18911 style), dark'},
-  {id:'paintings_store',slug:'paintings',name:'Paintings Store',icon:'paintings',temp:[18,24],hum:[40,60],ldr:[100,null],motion:'info',note:'Paintings — stable temperature, 40–60 % RH, low light'}
+  {id:'paper_archive',slug:'paper',name:'Paper Archive',icon:'paper',hue:'var(--gas)',temp:[15,26],hum:[30,55],ldr:[100,null],motion:'info',note:'Documents and books. Cool, moderately dry, dark.'},
+  {id:'film_vault',slug:'film',name:'Film Vault',icon:'film',hue:'var(--hum)',temp:[8,21],hum:[20,50],ldr:[100,null],motion:'info',note:'Film stock. Cool and dry (ISO 18911 style), dark.'},
+  {id:'paintings_store',slug:'paintings',name:'Paintings Store',icon:'paintings',hue:'var(--temp)',temp:[18,24],hum:[40,60],ldr:[100,null],motion:'info',note:'Paintings. Stable temperature, 40–60 % RH, low light.'}
 ];
 const BYID=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
 const BYSLUG=Object.fromEntries(ROOMS.map(r=>[r.slug,r]));
+const METRICS={
+  temp:{key:'temp',name:'Temperature',unit:'°C',dec:1,tone:'temp',color:'var(--temp)',lim:r=>r.temp,eps:.05,hw:'DHT11'},
+  hum:{key:'hum',name:'Humidity',unit:'% RH',dec:0,tone:'hum',color:'var(--hum)',lim:r=>r.hum,eps:.2,hw:'DHT11'},
+  ldr:{key:'ldr',name:'Light (raw LDR)',unit:'ADC',dec:0,tone:'gas',color:'var(--gas)',lim:r=>r.ldr,eps:5,hw:'LDR'}
+};
 
-/* ---------------- helpers ---------------- */
-const $=s=>document.querySelector(s);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const isNum=v=>typeof v==='number'&&isFinite(v);
+/* ================= helpers ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const pad=n=>String(n).padStart(2,'0');
+const hms=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
-const p2=n=>String(n).padStart(2,'0');
-const hms=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())};
-const dur=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h '+p2(m)+'m':m+'m '+p2(s%60)+'s'};
+const isNum=v=>typeof v==='number'&&isFinite(v);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx=(v,d)=>v==null||!isFinite(v)?'--':v.toFixed(d);
+const dur=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h '+pad(m)+'m':m+'m '+pad(s%60)+'s'};
 const worst=a=>a.reduce((l,x)=>RANK[x.level]>RANK[l]?x.level:l,'ok');
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function setHTML(el,h){if(el&&el._h!==h){el._h=h;el.innerHTML=h}}
+function setAttr(el,k,v){v=String(v);if(el&&el.getAttribute(k)!==v)el.setAttribute(k,v)}
 
-/* ---------------- state ---------------- */
-const fbUrl=DEFAULT_URL; // change this line to point at another Firebase project
-const S={rooms:{},events:[],active:new Map(),conn:{state:'connecting',msg:''},packets:0};
+const ICONS={
+  hub:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/>',
+  thermometer:'<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
+  droplet:'<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+  moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  check:'<circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+  alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  'alert-circle':'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  'wifi-off':'<path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>',
+  flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>',
+  eye:'<path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  paper:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+  film:'<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  paintings:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/>',
+  log:'<path d="M5 6h14M5 12h14M5 18h9"/>',
+  about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'
+};
+const ic=(n,s=20)=>`<svg class="icon" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+
+/* ================= state ================= */
+const S={rooms:{},events:[],active:new Map(),conn:{state:'connecting',msg:''},packets:0,rangeSec:300,hmetric:'temp'};
 let LOGF={room:'all',level:'all'};
-let polling=false;
-
-function resetState(){
-  S.events=[];S.active=new Map();S.packets=0;
-  ROOMS.forEach(r=>{S.rooms[r.id]={tele:null,vision:null,teleKey:'__unset__',teleAt:0,visSeq:undefined,visAt:0,hist:[],alarms:[],online:false,vis:{state:'off',note:''}}});
+function initState(){
+  ROOMS.forEach(r=>{S.rooms[r.id]={tele:null,vision:null,teleKey:'__unset__',teleAt:0,visSeq:undefined,visAt:0,hist:[],alarms:[],online:false,vis:{state:'off',note:''},stampAge:null}});
+  try{const raw=JSON.parse(LS.get('sah.hist.v1','{}'));const lim=Date.now()-6*3600e3;
+    ROOMS.forEach(r=>{const a=raw[r.id];if(Array.isArray(a))S.rooms[r.id].hist=a.filter(p=>p[0]>lim).map(p=>({t:p[0],temp:p[1],hum:p[2],ldr:p[3]}))})}catch(e){}
+}
+function saveHist(){
+  try{const o={};ROOMS.forEach(r=>{o[r.id]=S.rooms[r.id].hist.slice(-1800).map(p=>[p.t,p.temp,p.hum,p.ldr])});LS.set('sah.hist.v1',JSON.stringify(o))}catch(e){}
 }
 
-/* ---------------- ingest (what the desktop app's FirebaseSync does) ---------------- */
-function ingest(rid,tele,vision,now){
-  const R=S.rooms[rid];
-  const key=tele?JSON.stringify(tele):null;
-  if(R.teleKey==='__unset__'){R.teleKey=key;R.teleAt=now;if(tele)pushHist(R,tele,now);}
-  else if(key!==R.teleKey){R.teleKey=key;R.teleAt=now;if(tele)pushHist(R,tele,now);}
-  R.tele=tele;
-  const vs=vision?vision.seq:null;
-  if(R.visSeq===undefined||vs!==R.visSeq){R.visSeq=vs;R.visAt=now;}
-  R.vision=vision;
-}
-function pushHist(R,t,now){
-  const dht=t.dht_failed,ldr=t.ldr_failed;
-  R.hist.push({t:now,temp:dht?null:num(t.temperature),hum:dht?null:num(t.humidity),ldr:ldr?null:num(t.ldr)});
-  if(R.hist.length>400)R.hist.shift();
-}
-
-/* The ESP32 stamps every packet with its NTP clock as Egypt local time (UTC+2, no DST).
-   Compare that stamp with the current time: if they differ by more than TS_TOLERANCE_MS, there are no readings (NON). */
-const TS_TOLERANCE_MS=15000, DEVICE_UTC_OFFSET_MS=2*3600*1000;
+/* ================= data in ================= */
 function stampAgeMs(ts,now){
   if(typeof ts!=='string'||ts.startsWith('1970'))return null;
   const t=Date.parse(ts+'Z');if(!isFinite(t))return null;
-  return (now+DEVICE_UTC_OFFSET_MS)-t;
+  return (now+DEV_OFF)-t;
 }
 function teleFresh(R,now){
   const a=stampAgeMs(R.tele&&R.tele.timestamp,now);
-  if(a===null)return (now-R.teleAt)<STALE_MS;     // no usable stamp: fall back to "packet changed recently"
-  R.stampAge=a;
-  return Math.abs(a)<=TS_TOLERANCE_MS;
+  if(a===null){R.stampAge=null;return (now-R.teleAt)<STALE_MS}
+  R.stampAge=a;return Math.abs(a)<=TS_TOL;
 }
-/* ---------------- alarms (port of alarms.py build_alarms) ---------------- */
+function ingest(rid,tele,vision,now){
+  const R=S.rooms[rid];
+  const key=tele?JSON.stringify(tele):null;
+  if(R.teleKey==='__unset__'||key!==R.teleKey){
+    R.teleKey=key;R.teleAt=now;
+    if(tele){
+      const a=stampAgeMs(tele.timestamp,now);
+      if(a===null||Math.abs(a)<=TS_TOL){
+        const t=a===null?now:now-a,last=R.hist[R.hist.length-1];
+        if(!last||t>last.t){
+          R.hist.push({t,temp:tele.dht_failed?null:num(tele.temperature),hum:tele.dht_failed?null:num(tele.humidity),ldr:tele.ldr_failed?null:num(tele.ldr)});
+          if(R.hist.length>MAX_SAMPLES)R.hist.shift();
+        }
+      }
+    }
+  }
+  R.tele=tele;
+  const vs=vision?vision.seq:null;
+  if(R.visSeq===undefined||vs!==R.visSeq){R.visSeq=vs;R.visAt=now}
+  R.vision=vision;
+}
+let polling=false;
+async function poll(){
+  if(polling)return;polling=true;
+  try{
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4000);
+    const r=await fetch(FB_URL.replace(/\/+$/,'')+'/rooms.json',{cache:'no-store',signal:ctl.signal});
+    clearTimeout(to);
+    if(r.ok){const d=(await r.json())||{};const now=Date.now();
+      ROOMS.forEach(rm=>{const n=d[rm.id]||{};ingest(rm.id,n.telemetry||null,n.vision||null,now)});
+      S.conn={state:'ok',msg:''};S.packets++}
+    else S.conn={state:'error',msg:(r.status===401||r.status===403)?'Firebase refused the read. Allow ".read" on /rooms in the database rules.':'Firebase answered with HTTP '+r.status+'.'};
+  }catch(e){S.conn={state:'error',msg:'Could not reach Firebase. Check the internet connection.'}}
+  polling=false;
+}
+
+/* ================= alarms (port of alarms.py) ================= */
 function buildAlarms(room,tele,online,vis){
   const out=[];const add=(source,code,level,text)=>out.push({room:room.id,source,code,level,text});
   let flame=false,tempHigh=false;
   if(!tele)add('system','NO_DATA','warning','No telemetry received from the room unit yet');
-  else if(!online)add('system','UNIT_OFFLINE','warning','Room unit offline — telemetry stopped');
+  else if(!online)add('system','UNIT_OFFLINE','warning','Room unit offline. Telemetry stopped.');
   else{
     flame=!!tele.flame;
     if(flame)add('sensor','FLAME','critical','Flame sensor triggered');
@@ -322,246 +450,525 @@ function buildAlarms(room,tele,online,vis){
   out.sort((a,b)=>RANK[b.level]-RANK[a.level]);
   return out;
 }
-
 function evaluate(now){
   const cur=new Map();
   ROOMS.forEach(r=>{
     const R=S.rooms[r.id];
     R.online=!!R.tele&&teleFresh(R,now);
     const v=R.vision;
-    if(!v)R.vis={state:'off',note:'No vision data in Firebase'};
+    if(!v)R.vis={state:'off',note:'No vision data'};
     else if(now-R.visAt>VIS_STALE_MS)R.vis={state:'off',note:'Desktop app not publishing'};
     else if(!v.camera_online)R.vis={state:'off',note:'Camera off'};
-    else R.vis={state:'live',note:'Camera live',fire:!!v.fire,smoke:!!v.smoke,motion:!!v.motion,persons:v.persons|0,fps:v.fps,updated:v.updated};
+    else R.vis={state:'live',note:'Camera live',fire:!!v.fire,smoke:!!v.smoke,motion:!!v.motion,persons:v.persons|0,fps:v.fps};
     R.alarms=buildAlarms(r,R.tele,R.online,R.vis);
     R.alarms.forEach(a=>cur.set(r.id+'|'+a.code,a));
   });
-  cur.forEach((a,k)=>{if(!S.active.has(k))S.events.unshift({t:now,room:a.room,code:a.code,level:a.level,text:a.text,kind:'start'})});
-  S.active.forEach((a,k)=>{if(!cur.has(k))S.events.unshift({t:now,room:a.room,code:a.code,level:'ok',text:a.code+' cleared',kind:'clear'})});
+  if(S.packets>0){
+    cur.forEach((a,k)=>{if(!S.active.has(k))S.events.unshift({t:now,room:a.room,code:a.code,level:a.level,text:a.text,kind:'start'})});
+    S.active.forEach((a,k)=>{if(!cur.has(k))S.events.unshift({t:now,room:a.room,code:a.code,level:'ok',text:a.code+' cleared',kind:'clear'})});
+    if(S.events.length>300)S.events.length=300;
+  }
   S.active=cur;
-  if(S.events.length>300)S.events.length=300;
 }
-const allAlarms=()=>ROOMS.flatMap(r=>S.rooms[r.id].alarms);
+const allAlarms=()=>ROOMS.flatMap(r=>S.rooms[r.id].alarms).sort((a,b)=>RANK[b.level]-RANK[a.level]);
 
-/* ---------------- live polling ---------------- */
-async function poll(){
-  if(polling)return;polling=true;
-  try{
-    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4000);
-    const r=await fetch(fbUrl.replace(/\/+$/,'')+'/rooms.json',{cache:'no-store',signal:ctl.signal});
-    clearTimeout(to);
-    if(r.ok){const d=(await r.json())||{};const now=Date.now();
-      ROOMS.forEach(rm=>{const n=d[rm.id]||{};ingest(rm.id,n.telemetry||null,n.vision||null,now)});
-      S.conn={state:'live',msg:'Synced'};S.packets++;}
-    else S.conn={state:'error',msg:(r.status===401||r.status===403)?'Auth denied — check database rules':'HTTP '+r.status};
-  }catch(e){S.conn={state:'error',msg:'Cannot reach Firebase from this page'}}
-  polling=false;
+/* ================= analysis ================= */
+function windowPts(R,key,now){
+  const t0=S.rangeSec>0?now-S.rangeSec*1000:-Infinity;
+  return R.hist.filter(p=>p.t>=t0&&isNum(p[key])).map(p=>({t:p.t,v:p[key]}));
 }
-
-/* ---------------- rendering ---------------- */
-const pill=(level,off)=>off?'<span class="pill off"><i class="dot off"></i>Offline</span>':`<span class="pill ${level}"><i class="dot ${level}"></i>${LVL[level]}</span>`;
-function alarmList(list,max){
-  if(!list.length)return '<div class="empty">No active alarms</div>';
-  const shown=max?list.slice(0,max):list;
-  return '<ul class="alist">'+shown.map(a=>`<li class="${a.level}"><span class="c">${esc(a.code)}</span><span class="t">${esc(a.text)}</span></li>`).join('')+
-    (max&&list.length>max?`<li><span class="t">+${list.length-max} more</span></li>`:'')+'</ul>';
+function analyze(R,m,room,now){
+  const pts=windowPts(R,m.key,now);
+  const n=pts.length;
+  if(n<2)return {n,ok:false};
+  const vs=pts.map(p=>p.v);
+  const min=Math.min(...vs),max=Math.max(...vs),avg=vs.reduce((a,b)=>a+b,0)/n;
+  const sd=Math.sqrt(vs.reduce((a,b)=>a+(b-avg)*(b-avg),0)/n);
+  const lim=m.lim(room);
+  const inr=vs.filter(v=>(lim[0]==null||v>=lim[0])&&(lim[1]==null||v<=lim[1])).length;
+  // trend: least squares over the last 10 min of the window, per minute
+  const tail=pts.filter(p=>p.t>=pts[n-1].t-10*60000);
+  let slope=0;
+  if(tail.length>=5){
+    const tm=tail.map(p=>(p.t-tail[0].t)/60000),mt=tm.reduce((a,b)=>a+b,0)/tm.length,mv=tail.reduce((a,p)=>a+p.v,0)/tail.length;
+    let nu=0,de=0;tail.forEach((p,i)=>{nu+=(tm[i]-mt)*(p.v-mv);de+=(tm[i]-mt)*(tm[i]-mt)});
+    slope=de>0?nu/de:0;
+  }
+  const last=vs[n-1];
+  let eta=null,etaLimit=null;
+  if(Math.abs(slope*10)>=m.eps){
+    if(slope>0&&lim[1]!=null&&last<lim[1]){eta=(lim[1]-last)/slope;etaLimit=lim[1]}
+    else if(slope<0&&lim[0]!=null&&last>lim[0]){eta=(last-lim[0])/-slope;etaLimit=lim[0]}
+  }
+  const anom=new Set();
+  if(n>=30&&sd>1e-6)pts.forEach(p=>{if(Math.abs(p.v-avg)>2.8*sd)anom.add(p.t)});
+  return {n,ok:true,min,max,avg,sd,slope,last,inPct:inr/n*100,eta,etaLimit,anom,lim};
 }
-function metrics(r,R){
-  const t=R.tele||{},stale=!R.online||!R.tele;
-  const out=(v,l)=>v!==null&&((l[1]!==null&&v>l[1])||(l[0]!==null&&v<l[0]));
-  const T=num(t.temperature),H=num(t.humidity),L=num(t.ldr);
-  const cell=(label,v,fmt,bad,flt)=>`<div class="metric ${stale?'stale':(flt||bad)?'bad':''}"><span>${label}</span><b>${stale?'NON':v===null?'--':flt?'FAULT':fmt(v)}</b></div>`;
-  return '<div class="metrics">'+
-    cell('Temp',T,v=>v.toFixed(1)+'°',out(T,r.temp),t.dht_failed)+
-    cell('Humidity',H,v=>Math.round(v)+'%',out(H,r.hum),t.dht_failed)+
-    cell('Light',L,v=>Math.round(v),L!==null&&r.ldr[0]!==null&&L<r.ldr[0],t.ldr_failed)+
-    `<div class="metric ${R.vis.state==='live'?'':'stale'}"><span>People</span><b>${R.vis.state==='live'?R.vis.persons:'NON'}</b></div></div>`;
+function histogram(vals,bins){
+  const lo=Math.min(...vals),hi=Math.max(...vals);const span=hi-lo||1;
+  const b=Array.from({length:bins},(_,i)=>({a:lo+span*i/bins,b:lo+span*(i+1)/bins,c:0}));
+  vals.forEach(v=>{const i=Math.min(bins-1,Math.floor((v-lo)/span*bins));b[i].c++});
+  return {lo,hi,b};
 }
-function roomLevel(R){return R.online?worst(R.alarms):(R.tele?'warning':'warning')}
-function roomCard(r){
-  const R=S.rooms[r.id],lvl=worst(R.alarms);
-  return `<article class="panel rcard ${R.online?lvl:'warning'}">
-    <div class="rhead">${ICON[r.icon]}<h3>${r.name}</h3>${pill(lvl,!R.online)}</div>
-    <p class="note">${r.note}</p>${metrics(r,R)}${alarmList(R.alarms,3)}
-    <div class="rfoot"><span>Camera: ${R.vis.state==='live'?'live · '+(R.vis.fps||0)+' fps':esc(R.vis.note)}</span><a class="go" href="#${r.slug}">Open →</a></div></article>`;
-}
-function bannerHTML(){
-  const all=allAlarms(),lvl=worst(all);
-  const title=lvl==='ok'?'All rooms operating within limits':`${all.length} active alarm${all.length>1?'s':''} · highest level ${LVL[lvl].toLowerCase()}`;
-  const tags=all.slice(0,8).map(a=>`<span class="tag ${a.level}">${esc(BYID[a.room].name)} · ${esc(a.code)}</span>`).join('');
-  return `<div class="banner ${lvl}"><h2><i class="dot ${lvl}"></i>${title}</h2>${tags?`<div class="tags">${tags}</div>`:''}</div>`;
-}
-function eventRows(list,withRoom){
-  if(!list.length)return `<div class="empty">No alarm events yet.</div>`;
-  return `<div class="tablewrap"><table><thead><tr><th>Time</th>${withRoom?'<th>Room</th>':''}<th>Code</th><th>Level</th><th>Message</th></tr></thead><tbody>`+
-    list.slice(0,60).map(e=>`<tr><td class="m">${hms(e.t)}</td>${withRoom?`<td>${esc(BYID[e.room].name)}</td>`:''}<td class="m">${esc(e.code)}</td>
-    <td><span class="lv"><i class="dot ${e.level}"></i>${e.kind==='clear'?'Cleared':LVL[e.level]}</span></td><td>${esc(e.text)}</td></tr>`).join('')+'</tbody></table></div>';
+function pearson(xs,ys){
+  const n=xs.length;if(n<5)return null;
+  const mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;
+  let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sxx+=(xs[i]-mx)**2;syy+=(ys[i]-my)**2}
+  return sxx>0&&syy>0?sxy/Math.sqrt(sxx*syy):null;
 }
 
-function overview(){
-  const all=allAlarms();
-  return `<div class="grid g3">${ROOMS.map(roomCard).join('')}</div>
-  <div class="grid g2">
-    <div class="panel"><h3>All active alarms<small>${all.length}</small></h3>${all.length?'<ul class="alist">'+all.map(a=>`<li class="${a.level}"><span class="c">${esc(BYID[a.room].name)}</span><span class="c">${esc(a.code)}</span><span class="t">${esc(a.text)}</span></li>`).join('')+'</ul>':'<div class="empty">Nothing needs attention.</div>'}</div>
-    <div class="panel"><h3>Event log<small>latest 8</small></h3>${eventRows(S.events.slice(0,8),true)}</div>
-  </div>`;
+/* ================= SVG plots ================= */
+function niceScale(lo,hi,count){
+  if(hi-lo<1e-9)hi=lo+1;
+  const rough=(hi-lo)/count,mag=Math.pow(10,Math.floor(Math.log10(rough))),norm=rough/mag;
+  const step=(norm<1.5?1:norm<3?2:norm<7?5:10)*mag;
+  const min=Math.floor(lo/step+1e-9)*step,max=Math.ceil(hi/step-1e-9)*step,ticks=[];
+  for(let v=min;v<=max+step/2;v+=step)ticks.push(+v.toFixed(10));
+  return {min,max,step,ticks};
 }
-
-function gauge(v,lo,hi,smin,smax,bad){
-  const p=x=>Math.max(0,Math.min(100,(x-smin)/(smax-smin)*100));
-  const a=lo===null?0:p(lo),b=hi===null?100:p(hi);
-  return `<div class="gauge"><i class="safe" style="left:${a}%;width:${b-a}%"></i>${v===null?'':`<b class="mark ${bad?'bad':''}" style="left:${p(v)}%"></b>`}</div><div class="gscale"><span>${smin}</span><span>${smax}</span></div>`;
-}
-function sensorCard(title,v,unit,fmt,lim,smin,smax,rangeTxt,fault,stale,sub){
-  const bad=!stale&&v!==null&&((lim[1]!==null&&v>lim[1])||(lim[0]!==null&&v<lim[0]));
-  return `<div class="panel sensor ${stale?'stale':(bad||fault)?'bad':''}"><h3>${title}<small>${sub||''}</small></h3>
-    <div class="val">${stale?'NON':v===null?'--':fault?'FAULT':fmt(v)}<small> ${(fault||stale)?'':unit}</small></div><div class="range">Safe range: ${rangeTxt}</div>${gauge(stale?null:v,lim[0],lim[1],smin,smax,bad||fault)}</div>`;
-}
-
-function chart(R,key,title,unit,lim,dec){
-  const now=Date.now(),pts=R.hist.filter(p=>isNum(p[key])&&p.t>=now-WINDOW_MS);
-  const NARROW=window.innerWidth<600;const W=NARROW?360:640,H=NARROW?200:190,pl=NARROW?40:46,pr=NARROW?12:16,pt=12,pb=26;
-  if(pts.length<2)return `<div class="panel"><h3>${title}<small>${unit}</small></h3><div class="empty">Collecting data…</div></div>`;
-  const vals=pts.map(p=>p[key]);
+const fmtTick=(v,step)=>v.toLocaleString('en-US',{minimumFractionDigits:step%1?1:0,maximumFractionDigits:step%1?1:0});
+const padDomain=(minPad,floor,ceil)=>(vals,lim)=>{
   let lo=Math.min(...vals),hi=Math.max(...vals);
-  if(lim[0]!==null)lo=Math.min(lo,lim[0]);if(lim[1]!==null)hi=Math.max(hi,lim[1]);
-  const pad=(hi-lo)*.15||2;const ymin=lo-pad,ymax=hi+pad;
-  const x=t=>pl+(t-(now-WINDOW_MS))/WINDOW_MS*(W-pl-pr);
-  const y=v=>pt+(ymax-v)/(ymax-ymin)*(H-pt-pb);
-  const f=v=>v.toFixed(dec);
-  let g='';
-  for(let i=0;i<=3;i++){const v=ymin+(ymax-ymin)*i/3;g+=`<line class="gl" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end">${f(v)}</text>`}
-  const bTop=y(lim[1]===null?ymax:lim[1]),bBot=y(lim[0]===null?ymin:lim[0]);
-  g+=`<rect class="band" x="${pl}" y="${bTop}" width="${W-pl-pr}" height="${bBot-bTop}"/>`;
-  if(lim[1]!==null)g+=`<line class="lim" x1="${pl}" x2="${W-pr}" y1="${y(lim[1])}" y2="${y(lim[1])}"/><text x="${W-pr-4}" y="${y(lim[1])-4}" text-anchor="end">max ${lim[1]}</text>`;
-  if(lim[0]!==null)g+=`<line class="lim" x1="${pl}" x2="${W-pr}" y1="${y(lim[0])}" y2="${y(lim[0])}"/><text x="${W-pr-4}" y="${y(lim[0])+11}" text-anchor="end">min ${lim[0]}</text>`;
-  const d=pts.map((p,i)=>(i?'L':'M')+x(p.t).toFixed(1)+' '+y(p[key]).toFixed(1)).join(' ');
-  const last=pts[pts.length-1],bad=(lim[1]!==null&&last[key]>lim[1])||(lim[0]!==null&&last[key]<lim[0]);
-  const area=d+` L${x(last.t).toFixed(1)} ${H-pb} L${x(pts[0].t).toFixed(1)} ${H-pb} Z`;
-  g+=`<path class="area" d="${area}"/><path class="ln" d="${d}"/><circle cx="${x(last.t)}" cy="${y(last[key])}" r="4" style="fill:${bad?'var(--warn)':'var(--accent)'}"/>`;
-  g+=`<text x="${pl}" y="${H-8}">−5 min</text>${NARROW?'':`<text x="${(pl+W-pr)/2}" y="${H-8}" text-anchor="middle">−2.5 min</text>`}<text x="${W-pr}" y="${H-8}" text-anchor="end">now</text>`;
-  const mn=Math.min(...vals),mx=Math.max(...vals),av=vals.reduce((a,b)=>a+b,0)/vals.length;
-  return `<div class="panel"><h3>${title}<small>${unit}</small></h3><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} over the last 5 minutes">${g}</svg>
-    <div class="cstats"><span>now <b>${f(last[key])}</b></span><span>min <b>${f(mn)}</b></span><span>avg <b>${f(av)}</b></span><span>max <b>${f(mx)}</b></span></div></div>`;
-}
-
-function roomView(r){
-  const R=S.rooms[r.id],t=R.tele||{},stale=!R.online||!R.tele,lvl=worst(R.alarms),v=R.vis;
-  const T=num(t.temperature),Hm=num(t.humidity),L=num(t.ldr);
-  const ev=S.events.filter(e=>e.room===r.id);
-  const age=(R.tele&&isNum(R.stampAge))?Math.max(0,R.stampAge/1000):(R.teleAt?Math.max(0,(Date.now()-R.teleAt)/1000):null);
-  const tile=(cls,label,val,hit)=>`<div class="vtile ${cls} ${hit?'hit':''}"><span>${label}</span><b>${val}</b></div>`;
-  const live=v.state==='live';
-  return `<div class="rtitle">${ICON[r.icon]}<h2>${r.name}</h2>${pill(lvl,!R.online)}</div>
-  <p class="note" style="margin-top:-8px;padding-left:2px">${r.note}</p>
-  <div class="grid g3">
-    ${sensorCard('Temperature',T,'°C',x=>x.toFixed(1),r.temp,r.temp[0]-8,r.temp[1]+10,`${r.temp[0]}–${r.temp[1]} °C`,t.dht_failed,stale,'DHT11 · ±2 °C')}
-    ${sensorCard('Humidity',Hm,'% RH',x=>Math.round(x),r.hum,0,100,`${r.hum[0]}–${r.hum[1]} % RH`,t.dht_failed,stale,'DHT11 · ±5 %')}
-    ${sensorCard('Light',L,'ADC',x=>Math.round(x),r.ldr,0,1023,`above ${r.ldr[0]} (inverted: low = bright)`,t.ldr_failed,stale,stale||L===null?'LDR':(r.ldr[0]!==null&&L<r.ldr[0]?'too bright':'dark'))}
-  </div>
-  <div class="grid g2">
-    <div class="panel"><h3>AI camera<small>${live?'live · '+(v.fps||0)+' fps':esc(v.note)}</small></h3>
-      <div class="vgrid">${tile('', 'People inside',live?v.persons:'NON',false)}${tile('','Fire',live?(v.fire?'YES':'no'):'NON',live&&v.fire)}${tile('','Smoke',live?(v.smoke?'YES':'no'):'NON',live&&v.smoke)}${tile('mo','Motion',live?(v.motion?'YES':'no'):'NON',live&&v.motion)}</div>
-      <p class="hint">Detection runs in the desktop app (YOLO models) and is published to Firebase. This page shows that result and cannot display the video itself.</p></div>
-    <div class="panel"><h3>Room unit<small>ESP32 + Nano</small></h3>
-      <div class="kv">
-        <div class="${R.online?'':'y'}"><span>Link</span><b>${R.online?'online':'NON'}</b></div>
-        <div><span>Last update</span><b>${age===null?'NON':age<1?'now':dur(age)+' ago'}</b></div>
-        <div><span>Wi-Fi RSSI</span><b>${R.online&&isNum(t.wifi_rssi)?t.wifi_rssi+' dBm':'NON'}</b></div>
-        <div><span>Uptime</span><b>${R.online&&isNum(t.uptime_s)?dur(t.uptime_s):'NON'}</b></div>
-        <div class="${t.arduino_online===false?'y':''}"><span>Arduino link</span><b>${!R.online?'NON':t.arduino_online===false?'lost':t.arduino_online?'ok':'--'}</b></div>
-        <div><span>Packet #</span><b>${R.online&&isNum(t.seq)?t.seq:'NON'}</b></div>
-      </div></div>
-  </div>
-  <div class="panel"><h3>Room alarms<small>${R.alarms.length} active</small></h3>${alarmList(R.alarms)}</div>
-  <div class="grid g2">
-    ${chart(R,'temp','Temperature','°C',r.temp,1)}${chart(R,'hum','Humidity','% RH',r.hum,0)}${chart(R,'ldr','Light (raw LDR)','ADC',r.ldr,0)}
-    <div class="panel"><h3>Room event log<small>${ev.length}</small></h3>${eventRows(ev,false)}</div>
-  </div>`;
-}
-
-function logRows(){
-  const l=S.events.filter(e=>(LOGF.room==='all'||e.room===LOGF.room)&&(LOGF.level==='all'||e.level===LOGF.level));
-  return eventRows(l,true);
-}
-function logView(){
-  return `<div class="panel"><h3>Alarm log<small>this session</small></h3>
-    <div class="filters"><label class="sr" for="fr" style="position:absolute;left:-9999px">Room</label>
-    <select id="fr"><option value="all">All rooms</option>${ROOMS.map(r=>`<option value="${r.id}" ${LOGF.room===r.id?'selected':''}>${r.name}</option>`).join('')}</select>
-    <select id="fl" aria-label="Level"><option value="all">All levels</option>${['critical','warning','info'].map(x=>`<option value="${x}" ${LOGF.level===x?'selected':''}>${LVL[x]}</option>`).join('')}</select></div>
-    <div id="logrows">${logRows()}</div></div>`;
-}
-
-function aboutView(){
-  const rows=[['FLAME','Room unit','critical','Flame sensor triggered'],['CAM_FIRE','AI camera','critical','Camera detects fire'],
-    ['CAM_SMOKE','AI camera','warning / critical','Critical when confirmed by flame sensor, high temperature or camera fire'],
-    ['TEMP_HIGH / TEMP_LOW','Room unit','warning','Temperature outside the room limits'],['HUM_HIGH / HUM_LOW','Room unit','warning','Humidity outside the room limits'],
-    ['BRIGHT_LIGHT','Room unit','warning','LDR reading below the minimum (inverted sensor)'],['DHT_FAULT / LDR_FAULT','Room unit','warning','Sensor failure'],
-    ['UNIT_OFFLINE / NO_DATA','System','warning','No telemetry change for 10 s'],['ARDUINO_OFFLINE','Room unit','warning','ESP32 receives nothing from the Nano'],
-    ['CAM_MOTION','AI camera','notice','Motion in the room (level is configurable per room)']];
-  return `<div class="panel"><h3>How the system works</h3>
-    <div class="flow">
-      <div class="node"><h4>Room unit</h4><p>Arduino Nano reads DHT11, LDR and flame sensor, drives buzzer and RGB LED. ESP32 shows the LCD and uploads every 2.5 s.</p></div>
-      <div class="arr">telemetry<br>→</div>
-      <div class="node"><h4>Firebase Realtime DB</h4><p><span class="num">/rooms/&lt;id&gt;/telemetry</span><br><span class="num">/rooms/&lt;id&gt;/vision</span><br><span class="num">/alarm_log/&lt;id&gt;</span></p></div>
-      <div class="arr">read<br>→</div>
-      <div class="node"><h4>Desktop app and this page</h4><p>The desktop app runs the YOLO fire / smoke / person models per camera and writes the vision node. This page reads the same data.</p></div>
-    </div>
-    <p class="hint">The vision node carries a <span class="num">seq</span> counter. If it stops changing for 8 s the ESP32 and this page ignore it, so a closed app can never leave a stale alarm.</p></div>
-  <div class="panel"><h3>Alarm catalogue</h3><div class="tablewrap"><table><thead><tr><th>Code</th><th>Source</th><th>Level</th><th>Meaning</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td class="m">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel"><h3>Safe ranges per room</h3><div class="tablewrap"><table><thead><tr><th>Room</th><th>Temperature</th><th>Humidity</th><th>Light</th></tr></thead><tbody>
-    ${ROOMS.map(r=>`<tr><td>${r.name}</td><td class="m">${r.temp[0]}–${r.temp[1]} °C</td><td class="m">${r.hum[0]}–${r.hum[1]} %</td><td class="m">LDR &gt; ${r.ldr[0]}</td></tr>`).join('')}</tbody></table></div>
-    <p class="hint">These limits match the desktop app's config and the firmware's ROOM_PROFILE.</p></div>`;
-}
-
-/* ---------------- shell ---------------- */
-function route(){return (location.hash||'#overview').slice(1)}
-function renderRail(cur){
-  const items=[['overview','Overview','overview',0]].concat(ROOMS.map(r=>[r.slug,r.name,r.icon,S.rooms[r.id]])).concat([['log','Alarm log','log',0],['about','About','about',0]]);
-  const SHORT={overview:'Home',paper:'Paper',film:'Film',paintings:'Paintings',log:'Log',about:'About'};
-  const nav=(s,n,ic,R)=>{let d='',c='';
-    if(R){const lvl=worst(R.alarms);d=`<i class="dot ${R.online?lvl:'off'}"></i>`;if(R.alarms.length)c=`<span class="cnt">${R.alarms.length}</span>`}
-    return `<a class="nav" href="#${s}" ${cur===s?'aria-current="page"':''}>${ICON[ic]}<span class="nm">${n}</span><span class="sn">${SHORT[s]}</span>${d}${c}</a>`};
-  $('#rail').innerHTML='<div class="lbl">Dashboard</div>'+nav(...items[0])+'<div class="lbl">Rooms</div>'+items.slice(1,4).map(i=>nav(...i)).join('')+'<div class="lbl">More</div>'+items.slice(4).map(i=>nav(...i)).join('');
-}
-let lastRoute='';
-function render(){
-  const cur=route();
-  renderRail(cur);
-  $('#banner').innerHTML=bannerHTML();
-  const dot=S.conn.state==='live'?'ok':S.conn.state==='error'?'critical':'info';
-  $('#connchip').firstElementChild.className='dot '+dot;
-  $('#conntxt').textContent=S.conn.state==='live'?'Firebase connected':S.conn.state==='error'?S.conn.msg:'Connecting…';
-  const v=$('#view');
-  if(cur==='log'){
-    if(lastRoute!=='log'||!$('#logrows')){v.innerHTML=logView();bindLog()}else $('#logrows').innerHTML=logRows();
-  }else if(cur==='about'){if(lastRoute!=='about')v.innerHTML=aboutView()}
-  else if(BYSLUG[cur])v.innerHTML=roomView(BYSLUG[cur]);
-  else v.innerHTML=overview();
-  lastRoute=cur;
-}
-function bindLog(){
-  $('#fr').onchange=e=>{LOGF.room=e.target.value;$('#logrows').innerHTML=logRows()};
-  $('#fl').onchange=e=>{LOGF.level=e.target.value;$('#logrows').innerHTML=logRows()};
-}
-
-/* theme */
-$('#themebtn').onclick=()=>{
-  const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
-  r.dataset.theme=dark?'light':'dark';LS.set('sah.theme',r.dataset.theme);
+  if(lim){if(lim[0]!=null)lo=Math.min(lo,lim[0]);if(lim[1]!=null)hi=Math.max(hi,lim[1])}
+  const p=Math.max((hi-lo)*.12,minPad);
+  return [floor!=null?Math.max(floor,lo-p):lo-p,ceil!=null?Math.min(ceil,hi+p):hi+p];
 };
-{const th=LS.get('sah.theme','');if(th)document.documentElement.dataset.theme=th}
-window.addEventListener('hashchange',()=>{lastRoute='';render();window.scrollTo(0,0)});
 
-/* main loop */
+class Chart{
+  constructor(root,o){
+    this.root=root;this.o=Object.assign({unit:'',dec:1,label:'Chart',lim:null,domain:padDomain(1)},o);
+    this.uid='c'+Math.random().toString(36).slice(2,8);
+    this.series=[];this.t0=0;this.t1=1;this.hoverX=null;this.geo=null;
+    root.innerHTML='<svg class="chart-svg" role="img"><g class="layer"></g><g class="hover" hidden></g></svg><div class="chart-tip" hidden></div><p class="chart-empty" hidden>NON. No readings in this window.</p>';
+    this.svg=$('svg',root);this.layer=$('.layer',root);this.hover=$('.hover',root);this.tip=$('.chart-tip',root);this.empty=$('.chart-empty',root);
+    this.svg.addEventListener('pointermove',e=>{this.hoverX=e.clientX-this.svg.getBoundingClientRect().left;this.showHover()});
+    this.svg.addEventListener('pointerleave',()=>this.clearHover());
+    this.svg.addEventListener('pointercancel',()=>this.clearHover());
+    new ResizeObserver(()=>this.draw()).observe(root);
+  }
+  setData(series,t0,t1){this.series=series;this.t0=t0;this.t1=t1;this.draw()}
+  draw(){
+    const w=this.root.clientWidth,h=this.root.clientHeight;if(!w||!h)return;
+    const o=this.o,m={l:w<420?40:48,r:14,t:14,b:28},iw=Math.max(10,w-m.l-m.r),ih=Math.max(10,h-m.t-m.b),{t0,t1}=this;
+    this.svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    const vis=this.series.map(s=>({...s,pts:s.pts.filter(p=>p.t>=t0-1000&&p.t<=t1+1000)}));
+    const vals=[];vis.forEach(s=>s.pts.forEach(p=>{if(p.v!=null)vals.push(p.v)}));
+    this.empty.hidden=vals.length>0;
+    const lim=o.lim?o.lim():null;
+    const [dlo,dhi]=vals.length?o.domain(vals,lim):(lim?[lim[0]??0,lim[1]??(lim[0]??0)+1]:[0,1]);
+    const sc=niceScale(dlo,dhi,4),sx=t=>m.l+((t-t0)/(t1-t0))*iw,sy=v=>m.t+ih-((v-sc.min)/(sc.max-sc.min))*ih,base=m.t+ih;
+    this.geo={m,iw,ih,sx,sy,vis,w};
+    let g='';
+    for(const v of sc.ticks){const y=sy(v).toFixed(1);
+      g+=`<line class="grid" x1="${m.l}" x2="${m.l+iw}" y1="${y}" y2="${y}"></line><text class="tick" x="${m.l-8}" y="${y}" text-anchor="end" dominant-baseline="middle">${fmtTick(v,sc.step)}</text>`}
+    g+=`<line class="axis" x1="${m.l}" x2="${m.l+iw}" y1="${base}" y2="${base}"></line>`;
+    const spanSec=(t1-t0)/1000,steps=[1,2,5,10,15,30,60,120,300,600,900,1800,3600,7200,14400],want=Math.max(3,Math.floor(iw/90));
+    const stepSec=steps.find(s=>spanSec/s<=want)||14400,stepMs=stepSec*1000,tz=new Date(t0).getTimezoneOffset()*60000;
+    for(let t=Math.ceil((t0-tz)/stepMs)*stepMs+tz;t<=t1;t+=stepMs){
+      const x=sx(t),anchor=x<m.l+24?'start':x>m.l+iw-24?'end':'middle';
+      g+=`<text class="tick" x="${x.toFixed(1)}" y="${base+17}" text-anchor="${anchor}">${stepSec<60?hms(t):hm(t)}</text>`}
+    let yHi=null,yLo=null;
+    if(lim){
+      const hi=lim[1],lo=lim[0];
+      const top=hi!=null?sy(Math.min(hi,sc.max)):m.t,bot=lo!=null?sy(Math.max(lo,sc.min)):base;
+      if(bot>top)g+=`<rect class="band" x="${m.l}" y="${top.toFixed(1)}" width="${iw}" height="${(bot-top).toFixed(1)}"></rect>`;
+      if(hi!=null&&hi>sc.min&&hi<sc.max){yHi=sy(hi);g+=`<line class="lim" x1="${m.l}" x2="${m.l+iw}" y1="${yHi.toFixed(1)}" y2="${yHi.toFixed(1)}"></line><text class="lim-label" x="${m.l+iw-4}" y="${(yHi-6).toFixed(1)}" text-anchor="end">Max ${hi}</text>`}
+      if(lo!=null&&lo>sc.min&&lo<sc.max){yLo=sy(lo);g+=`<line class="lim" x1="${m.l}" x2="${m.l+iw}" y1="${yLo.toFixed(1)}" y2="${yLo.toFixed(1)}"></line><text class="lim-label" x="${m.l+iw-4}" y="${(yLo+14).toFixed(1)}" text-anchor="end">Min ${lo}</text>`}
+    }
+    const single=vis.length===1;let hot='',ends='',anoms='';
+    vis.forEach((s,si)=>{
+      const segs=[];let cur=null,prev=null;
+      for(const p of s.pts){if(p.v==null){cur=null;prev=null;continue}
+        if(!cur||(prev&&p.t-prev.t>GAP_MS)){cur=[];segs.push(cur)}cur.push([sx(p.t),sy(p.v)]);prev=p}
+      const lineD=segs.filter(q=>q.length>1).map(q=>'M'+q.map(([x,y])=>`${x.toFixed(1)} ${y.toFixed(1)}`).join('L')).join('');
+      const areaD=segs.filter(q=>q.length>1).map(q=>`M${q[0][0].toFixed(1)} ${base}L`+q.map(([x,y])=>`${x.toFixed(1)} ${y.toFixed(1)}`).join('L')+`L${q[q.length-1][0].toFixed(1)} ${base}Z`).join('');
+      const lone=segs.filter(q=>q.length===1).map(q=>`<circle cx="${q[0][0].toFixed(1)}" cy="${q[0][1].toFixed(1)}" r="2.5" style="fill:${s.color}"></circle>`).join('');
+      g+=`<clipPath id="${this.uid}-p"><rect x="${m.l}" y="${m.t-2}" width="${iw}" height="${ih+4}"></rect></clipPath>`;
+      g+=`<g clip-path="url(#${this.uid}-p)">${single?`<path class="area" style="fill:${s.color}" d="${areaD}"></path>`:''}<path class="line" style="stroke:${s.color}" d="${lineD}"></path>${lone}</g>`;
+      if(single&&lim){
+        if(yHi!=null){g+=`<clipPath id="${this.uid}-h"><rect x="${m.l}" y="${m.t}" width="${iw}" height="${(yHi-m.t).toFixed(1)}"></rect></clipPath>`;hot+=`<path class="line-hot" d="${lineD}" clip-path="url(#${this.uid}-h)"></path>`}
+        if(yLo!=null){g+=`<clipPath id="${this.uid}-l"><rect x="${m.l}" y="${yLo.toFixed(1)}" width="${iw}" height="${(base-yLo).toFixed(1)}"></rect></clipPath>`;hot+=`<path class="line-hot" d="${lineD}" clip-path="url(#${this.uid}-l)"></path>`}
+      }
+      s.pts.forEach(p=>{if(p.a&&p.v!=null&&p.t>=t0&&p.t<=t1)anoms+=`<circle class="anom" cx="${sx(p.t).toFixed(1)}" cy="${sy(p.v).toFixed(1)}" r="5"></circle>`});
+      const lp=[...s.pts].reverse().find(p=>p.v!=null);
+      if(lp)ends+=`<circle class="end-dot" style="fill:${s.color}" cx="${sx(lp.t).toFixed(1)}" cy="${sy(lp.v).toFixed(1)}" r="4"></circle>`;
+    });
+    g+=hot+anoms+ends;
+    const lastAll=vis.map(s=>[...s.pts].reverse().find(p=>p.v!=null)).filter(Boolean);
+    this.svg.setAttribute('aria-label',lastAll.length?`${o.label}: latest ${lastAll.map(p=>p.v.toFixed(o.dec)).join(', ')} ${o.unit}.`:`${o.label}: no readings.`);
+    this.layer.innerHTML=g;
+    if(this.hoverX!=null)this.showHover();
+  }
+  showHover(){
+    const geo=this.geo;if(!geo||this.hoverX==null)return;
+    const {m,iw,ih,sx,sy,vis,w}=geo,t=this.t0+((this.hoverX-m.l)/iw)*(this.t1-this.t0);
+    const rows=[];let anchorX=null;
+    vis.forEach(s=>{
+      const pts=s.pts.filter(p=>p.v!=null);if(!pts.length)return;
+      let lo=0,hi=pts.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(pts[mid].t<t)lo=mid;else hi=mid}
+      const p=Math.abs(pts[lo].t-t)<=Math.abs(pts[hi].t-t)?pts[lo]:pts[hi],x=sx(p.t);
+      if(x<m.l||x>m.l+iw||Math.abs(x-this.hoverX)>56)return;
+      rows.push({s,p,x});if(anchorX==null)anchorX=x;
+    });
+    if(!rows.length){this.hideHover();return}
+    this.hover.hidden=false;
+    this.hover.innerHTML=`<line class="hv-line" x1="${anchorX}" x2="${anchorX}" y1="${m.t}" y2="${m.t+ih}"></line>`+rows.map(r=>`<circle class="hv-dot" style="fill:${r.s.color}" cx="${r.x}" cy="${sy(r.p.v)}" r="5"></circle>`).join('');
+    this.tip.innerHTML=`<span class="tip-time">${hms(rows[0].p.t)}</span>`+rows.map(r=>`<span class="tip-val"><i class="tip-swatch" style="background:${r.s.color}"></i>${r.s.name?esc(r.s.name)+' ':''}<b>${r.p.v.toLocaleString('en-US',{minimumFractionDigits:this.o.dec,maximumFractionDigits:this.o.dec})}</b> ${esc(this.o.unit)}</span>`).join('');
+    this.tip.hidden=false;
+    const tw=this.tip.offsetWidth;let left=anchorX+14;if(left+tw>w-4)left=anchorX-tw-14;
+    this.tip.style.left=Math.max(4,left)+'px';this.tip.style.top=(m.t+8)+'px';
+  }
+  hideHover(){this.hover.hidden=true;this.tip.hidden=true}
+  clearHover(){this.hoverX=null;this.hideHover()}
+}
+
+/* generic redraw-on-resize plot (histogram, scatter) */
+class Plot{
+  constructor(root,fn){this.root=root;this.fn=fn;this.data=null;
+    root.innerHTML='<svg class="chart-svg" role="img" style="cursor:default"></svg><p class="chart-empty" hidden>NON. Not enough readings yet.</p>';
+    this.svg=$('svg',root);this.empty=$('.chart-empty',root);new ResizeObserver(()=>this.draw()).observe(root)}
+  update(d){this.data=d;this.draw()}
+  draw(){const w=this.root.clientWidth,h=this.root.clientHeight;if(!w||!h)return;
+    this.svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    const r=this.fn(w,h,this.data);this.empty.hidden=!!r;this.svg.innerHTML=r||''}
+}
+function histFn(w,h,d){
+  if(!d||d.vals.length<8)return '';
+  const m={l:40,r:14,t:12,b:28},iw=w-m.l-m.r,ih=h-m.t-m.b,base=m.t+ih;
+  const H=histogram(d.vals,w<420?10:14),maxC=Math.max(...H.b.map(b=>b.c));
+  const ys=niceScale(0,maxC,3);
+  const xs=niceScale(H.lo,H.hi,w<420?3:5);
+  const sx=v=>m.l+(v-xs.min)/(xs.max-xs.min)*iw,sy=c=>m.t+ih-(c/ys.max)*ih;
+  let g='';
+  ys.ticks.forEach(c=>{g+=`<line class="grid" x1="${m.l}" x2="${m.l+iw}" y1="${sy(c).toFixed(1)}" y2="${sy(c).toFixed(1)}"></line><text class="tick" x="${m.l-8}" y="${sy(c).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${c}</text>`});
+  const lim=d.lim;
+  if(lim){const a=lim[0]!=null?sx(clamp(lim[0],xs.min,xs.max)):m.l,b=lim[1]!=null?sx(clamp(lim[1],xs.min,xs.max)):m.l+iw;if(b>a)g+=`<rect class="band" x="${a.toFixed(1)}" y="${m.t}" width="${(b-a).toFixed(1)}" height="${ih}"></rect>`}
+  H.b.forEach(b=>{const x0=sx(b.a)+1,x1=sx(b.b)-1,c=(b.a+b.b)/2,out=lim&&((lim[0]!=null&&c<lim[0])||(lim[1]!=null&&c>lim[1]));
+    if(b.c)g+=`<rect class="bar${out?' out':''}" style="${out?'':'fill:'+d.color}" x="${x0.toFixed(1)}" y="${sy(b.c).toFixed(1)}" width="${Math.max(1,x1-x0).toFixed(1)}" height="${(base-sy(b.c)).toFixed(1)}" rx="2"></rect>`});
+  g+=`<line class="axis" x1="${m.l}" x2="${m.l+iw}" y1="${base}" y2="${base}"></line>`;
+  xs.ticks.forEach(v=>{g+=`<text class="tick" x="${sx(v).toFixed(1)}" y="${base+17}" text-anchor="middle">${fmtTick(v,xs.step)}</text>`});
+  if(lim){[lim[0],lim[1]].forEach((v,i)=>{if(v!=null&&v>xs.min&&v<xs.max)g+=`<line class="lim" x1="${sx(v).toFixed(1)}" x2="${sx(v).toFixed(1)}" y1="${m.t}" y2="${base}"></line>`})}
+  return g;
+}
+function scatterFn(w,h,d){
+  if(!d||d.pts.length<8)return '';
+  const m={l:44,r:14,t:12,b:34},iw=w-m.l-m.r,ih=h-m.t-m.b,base=m.t+ih;
+  const xv=d.pts.map(p=>p.x),yv=d.pts.map(p=>p.y);
+  const pdx=Math.max((Math.max(...xv)-Math.min(...xv))*.15,1),pdy=Math.max((Math.max(...yv)-Math.min(...yv))*.15,2);
+  let xl=Math.min(...xv,d.rx[0]??Infinity)-pdx,xh=Math.max(...xv,d.rx[1]??-Infinity)+pdx,yl=Math.min(...yv,d.ry[0]??Infinity)-pdy,yh=Math.max(...yv,d.ry[1]??-Infinity)+pdy;
+  yl=Math.max(0,yl);yh=Math.min(100,yh);
+  const xs=niceScale(xl,xh,w<420?3:5),ys=niceScale(yl,yh,4);
+  const sx=v=>m.l+(v-xs.min)/(xs.max-xs.min)*iw,sy=v=>m.t+ih-(v-ys.min)/(ys.max-ys.min)*ih;
+  let g='';
+  ys.ticks.forEach(v=>{g+=`<line class="grid" x1="${m.l}" x2="${m.l+iw}" y1="${sy(v).toFixed(1)}" y2="${sy(v).toFixed(1)}"></line><text class="tick" x="${m.l-8}" y="${sy(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${fmtTick(v,ys.step)}</text>`});
+  g+=`<line class="axis" x1="${m.l}" x2="${m.l+iw}" y1="${base}" y2="${base}"></line>`;
+  xs.ticks.forEach(v=>{g+=`<text class="tick" x="${sx(v).toFixed(1)}" y="${base+16}" text-anchor="middle">${fmtTick(v,xs.step)}</text>`});
+  const ax=d.rx[0]!=null?sx(clamp(d.rx[0],xs.min,xs.max)):m.l,bx=d.rx[1]!=null?sx(clamp(d.rx[1],xs.min,xs.max)):m.l+iw;
+  const ay=d.ry[1]!=null?sy(clamp(d.ry[1],ys.min,ys.max)):m.t,by=d.ry[0]!=null?sy(clamp(d.ry[0],ys.min,ys.max)):base;
+  g+=`<rect class="band" style="fill-opacity:.12" x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${Math.max(0,bx-ax).toFixed(1)}" height="${Math.max(0,by-ay).toFixed(1)}"></rect>`;
+  d.pts.forEach(p=>{g+=`<circle class="pt${p.bad?' out':''}" style="${p.bad?'':'fill:var(--ink-2)'}" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="3"></circle>`});
+  const l=d.pts[d.pts.length-1];
+  g+=`<circle class="end-dot" style="fill:var(--ink)" cx="${sx(l.x).toFixed(1)}" cy="${sy(l.y).toFixed(1)}" r="5"></circle>`;
+  g+=`<text class="tick" x="${m.l+iw/2}" y="${h-2}" text-anchor="middle">Temperature °C</text><text class="tick" transform="translate(11 ${m.t+ih/2}) rotate(-90)" text-anchor="middle">Humidity %</text>`;
+  return g;
+}
+
+/* ================= rendering ================= */
+const NA='NON';
+const route=()=>(location.hash||'#overview').slice(1);
+const LVL_LABEL={safe:'Normal',warn:'Warning',danger:'Critical',off:'Offline'};
+function roomLevel(R){
+  if(!R.online)return 'off';
+  const l=worst(R.alarms);return l==='critical'?'danger':l==='warning'?'warn':l==='info'?'safe':'safe';
+}
+const stateTag=lv=>`<span class="state ${lv}"><i></i>${LVL_LABEL[lv]}</span>`;
+function alarmList(list,max){
+  if(!list.length)return '<p class="none">No active alarms</p>';
+  const sh=max?list.slice(0,max):list;
+  return '<ul class="alist">'+sh.map(a=>`<li class="${a.level}"><span class="c">${esc(a.code)}</span><span class="t">${esc(a.text)}</span></li>`).join('')+(max&&list.length>max?`<li><span class="t muted">+${list.length-max} more</span></li>`:'')+'</ul>';
+}
+function val(R,key,d){const t=R.tele||{};if(!R.online)return null;
+  if(key==='temp'||key==='hum'){if(t.dht_failed)return 'FAULT';return num(key==='temp'?t.temperature:t.humidity)}
+  if(t.ldr_failed)return 'FAULT';return num(t.ldr)}
+const showVal=(v,d)=>v==null?NA:v==='FAULT'?'FAULT':v.toFixed(d);
+const outOf=(v,lim)=>isNum(v)&&((lim[1]!=null&&v>lim[1])||(lim[0]!=null&&v<lim[0]));
+
+function renderNav(cur){
+  const SHORT={overview:'Home',paper:'Paper',film:'Film',paintings:'Paintings',log:'Log',about:'About'};
+  const items=[['overview','Overview','hub',null]].concat(ROOMS.map(r=>[r.slug,r.name,r.icon,r])).concat([['log','Alarm log','log',null],['about','About','about',null]]);
+  const h='<div class="nav-in">'+items.map(([s,n,i,r])=>{
+    let d='',c='';if(r){const R=S.rooms[r.id],lv=roomLevel(R);d=`<i class="d ${lv==='off'?'':lv}"></i>`;if(R.alarms.length&&R.online)c=`<span class="cnt">${R.alarms.length}</span>`}
+    return `<a href="#${s}" ${cur===s?'aria-current="page"':''}>${ic(i,18)}<span class="nm">${n}</span><span class="sn">${SHORT[s]}</span>${d}${c}</a>`}).join('')+'</div>';
+  setHTML($('#nav'),h);
+}
+function renderConn(){
+  const any=ROOMS.some(r=>S.rooms[r.id].online);
+  let st='connecting',lb='Connecting';
+  if(S.conn.state==='error'){st='error';lb='Offline'}
+  else if(S.packets>0){if(any){st='live';lb='Live'}else{st='stale';lb='No new data'}}
+  setAttr($('#conn'),'data-state',st);$('#connLabel').textContent=lb;
+}
+
+/* ---- hero ---- */
+function heroOverview(){
+  const all=allAlarms(),on=ROOMS.filter(r=>S.rooms[r.id].online).length,lvl=worst(all);
+  let level='wait',icon='clock',title='Waiting for the rooms',text='Listening for the first readings from Firebase.';
+  if(S.conn.state==='error'){level='stale';icon='wifi-off';title='No connection to Firebase';text=S.conn.msg}
+  else if(S.packets>0&&on===0){level='stale';icon='wifi-off';title='No readings';text='No room unit is reporting a fresh reading. Values show NON until a new packet arrives.'}
+  else if(S.packets>0){
+    const top=all[0];
+    if(lvl==='critical'){level='danger';icon='flame';title='Critical alarm';text=`${BYID[top.room].name}: ${top.text}.`}
+    else if(lvl==='warning'){level='warn';icon='alert';title=all.length>1?`${all.length} rooms or sensors need attention`:'Needs attention';text=`${BYID[top.room].name}: ${top.text}.`}
+    else if(lvl==='info'){level='safe';icon='eye';title='Notice';text=`${BYID[top.room].name}: ${top.text}.`}
+    else{level='safe';icon='check';title='All rooms within limits';text='Temperature, humidity and light are inside the safe range and no alarm is active.'}
+  }
+  const counts=['critical','warning','info'].map(l=>[l,all.filter(a=>a.level===l).length]).filter(x=>x[1]);
+  return {level,html:`<div class="hero-status"><span class="status-icon">${ic(icon,28)}</span><div class="hero-copy"><p class="eyebrow">System status</p><h2>${esc(title)}</h2><p class="hero-text">${esc(text)}</p>
+    <p class="hero-meta">${counts.length?counts.map(([l,n])=>`<span class="chip ${l==='critical'?'danger':l==='warning'?'warn':''}">${n} ${l}</span>`).join(''):'<span class="chip">0 alarms</span>'}<span class="mono muted">${S.packets} syncs</span></p></div></div>
+    <div class="hero-gas"><p class="eyebrow">Rooms reporting</p><p class="hero-number${S.packets?'':' na'}"><span>${S.packets?on:NA}</span><span class="hero-unit">of ${ROOMS.length}</span></p>
+    <div class="meter" data-sev="${on===ROOMS.length?'':'warn'}"><div class="meter-fill" style="width:${S.packets?on/ROOMS.length*100:0}%"></div></div>
+    <div class="meter-scale mono"><span>0</span><span>Fresh packet within 15 s</span><span>${ROOMS.length}</span></div></div>`};
+}
+function heroRoom(r){
+  const R=S.rooms[r.id],lv=roomLevel(R),t=R.tele||{};
+  let level='wait',icon='clock',title='Waiting for the room unit',text='Listening for the first reading.';
+  const top=R.alarms[0];
+  if(S.conn.state==='error'&&!R.online){level='stale';icon='wifi-off';title='No connection to Firebase';text=S.conn.msg}
+  else if(!R.tele){level='stale';icon='wifi-off';title='No readings';text='No telemetry for this room in Firebase. Values show NON.'}
+  else if(!R.online){level='stale';icon='wifi-off';title='Room unit not reporting';text='The last packet is older than the current time by more than 15 s. Values show NON.'}
+  else if(lv==='danger'){level='danger';icon='flame';title='Critical alarm';text=top.text+'.'}
+  else if(lv==='warn'){level='warn';icon='alert';title='Needs attention';text=top.text+'.'}
+  else{level='safe';icon='check';title='All clear';text='Temperature, humidity and light are inside the safe range.'}
+  const tv=val(R,'temp'),lim=r.temp,smin=lim[0]-8,smax=lim[1]+10;
+  const p=x=>clamp((x-smin)/(smax-smin),0,1)*100;
+  const sev=lv==='danger'?'crit':(isNum(tv)&&outOf(tv,lim))?'warn':'';
+  const age=R.tele?(isNum(R.stampAge)?Math.max(0,R.stampAge/1000):Math.max(0,(Date.now()-R.teleAt)/1000)):null;
+  return {level,html:`<div class="hero-status"><span class="status-icon">${ic(icon,28)}</span><div class="hero-copy"><p class="eyebrow">${esc(r.name)}</p><h2>${esc(title)}</h2><p class="hero-text">${esc(text)}</p>
+    <p class="hero-meta"><span class="chip">${R.online?'online':NA}</span><span class="mono muted">Last packet ${age==null?NA:age<1?'now':dur(age)+' ago'}</span></p></div></div>
+    <div class="hero-gas"><p class="eyebrow">Temperature</p><p class="hero-number${isNum(tv)?'':' na'}"><span>${showVal(tv,1)}</span><span class="hero-unit">${isNum(tv)?'°C':''}</span></p>
+    <div class="meter" style="--m:var(--temp)" data-sev="${sev}"><div class="meter-fill" style="width:${isNum(tv)?p(tv).toFixed(1):0}%"></div><div class="meter-thr" style="left:${p(lim[0])}%"></div><div class="meter-thr" style="left:${p(lim[1])}%"></div></div>
+    <div class="meter-scale mono"><span>${smin}</span><span>Safe ${lim[0]}–${lim[1]} °C</span><span>${smax}</span></div></div>`};
+}
+
+/* ---- tiles ---- */
+function tilesRoom(r){
+  const R=S.rooms[r.id],now=Date.now();
+  const mk=(m,icon,hw)=>{
+    const v=val(R,m.key),lim=m.lim(r),bad=outOf(v,lim)||v==='FAULT';
+    const a=analyze(R,m,r,now);
+    const sub=v==null?'No fresh reading':v==='FAULT'?'Sensor not responding':a.ok?`Min ${fx(a.min,m.dec)} · Max ${fx(a.max,m.dec)} in window`:'Collecting data';
+    return `<article class="tile" data-tone="${bad?'warn':m.tone}"><span class="tile-icon">${ic(icon)}</span><div class="tile-body"><p class="tile-label">${m.name}</p>
+      <p class="tile-value${isNum(v)?'':' na'}"><span>${showVal(v,m.dec)}</span>${isNum(v)?`<span class="tile-unit">${m.unit}</span>`:''}</p><p class="tile-sub">${sub}</p><p class="tile-hw mono">${hw}</p></div></article>`};
+  const T=METRICS.temp,H=METRICS.hum,L=METRICS.ldr,v=R.vis,live=v.state==='live';
+  const light=val(R,'ldr');
+  return mk(T,'thermometer',`DHT11 · safe ${r.temp[0]}–${r.temp[1]} °C`)+mk(H,'droplet',`DHT11 · safe ${r.hum[0]}–${r.hum[1]} % RH`)+
+    mk(L,'sun',`LDR · inverted, alarm below ${r.ldr[0]}`)+
+    `<article class="tile" data-tone="${live&&(v.fire||v.smoke)?'critical':'muted'}"><span class="tile-icon">${ic('users')}</span><div class="tile-body"><p class="tile-label">People inside</p>
+    <p class="tile-value${live?'':' na'}"><span>${live?v.persons:NA}</span></p><p class="tile-sub">${live?'Camera live · '+(v.fps||0)+' fps':esc(v.note)}</p><p class="tile-hw mono">YOLO · desktop app</p></div></article>`;
+}
+function roomCards(){
+  return ROOMS.map(r=>{
+    const R=S.rooms[r.id],lv=roomLevel(R),t=R.tele||{},v=R.vis;
+    const cell=(l,x,d,bad)=>`<div class="${x==null?'na':bad?'bad':''}"><span>${l}</span><b>${showVal(x,d)}</b></div>`;
+    const T=val(R,'temp'),H=val(R,'hum'),L=val(R,'ldr');
+    return `<article class="card rcard" data-level="${lv==='off'?'':lv}" style="--hue:${r.hue}"><div class="rhead"><span class="ri">${ic(r.icon)}</span><h3>${r.name}</h3>${stateTag(lv)}</div>
+      <p class="tile-sub">${r.note}</p>
+      <div class="mini">${cell('Temp',T,1,outOf(T,r.temp))}${cell('Humidity',H,0,outOf(H,r.hum))}${cell('Light',L,0,isNum(L)&&L<r.ldr[0])}${`<div class="${v.state==='live'?'':'na'}"><span>People</span><b>${v.state==='live'?v.persons:NA}</b></div>`}</div>
+      ${R.online?alarmList(R.alarms,2):'<p class="none">No fresh readings</p>'}
+      <div class="rfoot"><span>Camera: ${v.state==='live'?'live · '+(v.fps||0)+' fps':esc(v.note)}</span><a class="go" href="#${r.slug}">Open →</a></div></article>`}).join('');
+}
+
+/* ---- room cards: camera + unit ---- */
+function camCard(r){
+  const R=S.rooms[r.id],v=R.vis,live=v.state==='live';
+  const t=(l,x,hit,cls)=>`<div class="vt ${cls||''} ${live?'':'na'} ${live&&hit?'hit':''}"><span>${l}</span><b>${live?x:NA}</b></div>`;
+  return `<div class="card-head"><div><h3>AI camera</h3><p class="card-sub">${live?'Live · '+(v.fps||0)+' fps':esc(v.note)}</p></div></div>
+    <div class="vgrid">${t('People',v.persons,false)}${t('Fire',v.fire?'YES':'no',v.fire)}${t('Smoke',v.smoke?'YES':'no',v.smoke)}${t('Motion',v.motion?'YES':'no',v.motion,'mo')}</div>
+    <p class="hint">Detection runs in the desktop app (YOLO models) and is published to Firebase. This page shows the result, not the video.</p>`;
+}
+function unitCard(r){
+  const R=S.rooms[r.id],t=R.tele||{},on=R.online;
+  const age=R.tele?(isNum(R.stampAge)?Math.max(0,R.stampAge/1000):Math.max(0,(Date.now()-R.teleAt)/1000)):null;
+  const c=(l,x,cls)=>`<div class="${cls||''} ${x===NA?'na':''}"><span>${l}</span><b>${x}</b></div>`;
+  return `<div class="card-head"><div><h3>Room unit</h3><p class="card-sub">ESP32 + Arduino Nano</p></div></div>
+    <div class="kvgrid">${c('Link',on?'online':NA,on?'':'bad')}${c('Last packet',age==null?NA:age<1?'now':dur(age)+' ago')}${c('Wi-Fi RSSI',on&&isNum(t.wifi_rssi)?t.wifi_rssi+' dBm':NA)}
+    ${c('Uptime',on&&isNum(t.uptime_s)?dur(t.uptime_s):NA)}${c('Arduino link',!on?NA:t.arduino_online===false?'lost':t.arduino_online?'ok':'--',t.arduino_online===false?'bad':'')}${c('Packet #',on&&isNum(t.seq)?String(t.seq):NA)}</div>`;
+}
+
+/* ---- analysis blocks ---- */
+function trendText(a,m){
+  const per10=a.slope*10;
+  if(Math.abs(per10)<m.eps)return ['Steady',''];
+  return [(per10>0?'↑ +':'↓ −')+Math.abs(per10).toFixed(m.dec===0?1:2)+' '+m.unit.replace('% RH','%')+' / 10 min',per10>0?'mid':'mid'];
+}
+function statCards(r){
+  const R=S.rooms[r.id],now=Date.now();
+  return Object.values(METRICS).map(m=>{
+    const a=analyze(R,m,r,now),lim=m.lim(r);
+    if(!a.ok)return `<article class="card stat" data-tone="${m.tone}"><h3><i></i>${m.name}</h3><p class="none">Collecting data. Needs at least 2 readings in this window.</p></article>`;
+    const [tt,tc]=trendText(a,m);
+    const limTxt=`${lim[0]??'—'} to ${lim[1]??'—'} ${m.unit}`.replace('— to','up to').replace(' to —','+').replace('+ ','+ ');
+    let etaTxt='No limit in sight',etaC='good';
+    if(outOf(a.last,lim)){etaTxt='Out of range now';etaC='bad'}
+    else if(a.eta!=null&&a.eta<=240){etaTxt=`~${a.eta<1?'<1':Math.round(a.eta)} min to ${a.etaLimit} ${m.unit.replace('% RH','%')}`;etaC=a.eta<30?'bad':'mid'}
+    return `<article class="card stat" data-tone="${m.tone}"><h3><i></i>${m.name}<span>${a.n} readings</span></h3>
+      <div class="kv"><div><span>Min</span><b>${fx(a.min,m.dec)}</b></div><div><span>Avg</span><b>${fx(a.avg,m.dec)}</b></div><div><span>Max</span><b>${fx(a.max,m.dec)}</b></div><div><span>Std dev</span><b>${fx(a.sd,m.dec===0?1:2)}</b></div></div>
+      <div class="bar-row"><span class="tile-sub">Time in safe range (${limTxt})</span><b>${a.inPct.toFixed(0)}%</b><div class="bar-track"><i style="width:${a.inPct.toFixed(1)}%"></i></div></div>
+      <div class="rows"><div><span>Trend (last 10 min)</span><b class="${tc}">${tt}</b></div><div><span>Forecast to limit</span><b class="${etaC}">${etaTxt}</b></div><div><span>Anomalies (&gt;2.8σ)</span><b class="${a.anom.size?'bad':'good'}">${a.anom.size}</b></div></div></article>`}).join('');
+}
+function compCard(){
+  const now=Date.now();
+  return ROOMS.map(r=>{
+    const R=S.rooms[r.id];
+    const cells=Object.values(METRICS).map(m=>{const a=analyze(R,m,r,now);
+      return a.ok?`<div class="bar-row"><span class="cap">${m.name.replace(' (raw LDR)','')}</span><b>${a.inPct.toFixed(0)}%</b><div class="bar-track"><i style="width:${a.inPct.toFixed(1)}%"></i></div></div>`
+        :`<div class="bar-row"><span class="cap">${m.name.replace(' (raw LDR)','')}</span><b class="muted">${NA}</b><div class="bar-track" style="background:var(--surface-2)"></div></div>`}).join('');
+    return `<div class="comp-room"><h4>${r.name}</h4>${cells}</div>`}).join('');
+}
+function eventsHTML(list,withRoom){
+  if(!list.length)return '<li class="log-empty">No alarm events yet. Alarms and clears appear here.</li>';
+  return list.slice(0,40).map(e=>{
+    const lv=e.kind==='clear'?'good':e.level==='critical'?'critical':'warn';
+    const icn=e.kind==='clear'?'check':e.code.includes('OFFLINE')||e.code==='NO_DATA'?'wifi-off':e.level==='critical'?'flame':'alert';
+    return `<li><span class="log-icon" data-level="${lv}">${ic(icn,16)}</span><span class="log-text">${esc(e.text)}${withRoom?`<small>${esc(BYID[e.room].name)} · ${esc(e.code)}</small>`:`<small>${esc(e.code)}</small>`}</span><span class="log-time">${hms(e.t)}</span></li>`}).join('');
+}
+function readingsHTML(r){
+  const rows=S.rooms[r.id].hist.slice(-12).reverse();
+  if(!rows.length)return '<tr><td colspan="5" class="muted">No readings yet</td></tr>';
+  return rows.map(p=>{const bt=outOf(p.temp,r.temp),bh=outOf(p.hum,r.hum),bl=isNum(p.ldr)&&p.ldr<r.ldr[0],bad=bt||bh||bl;
+    return `<tr><td>${hms(p.t)}</td><td class="num">${fx(p.temp,1)}</td><td class="num">${fx(p.hum,0)}</td><td class="num">${fx(p.ldr,0)}</td><td><span class="state ${bad?'warn':'safe'}" style="text-transform:none;letter-spacing:0;font-weight:500;color:inherit"><i></i>${bad?'Out of range':'In range'}</span></td></tr>`}).join('');
+}
+
+/* ================= views ================= */
+let charts={},plots={},mounted='';
+const rangeBar=`<div class="segmented" id="rangeGroup" role="group" aria-label="Time range"><button type="button" data-range="60">1 min</button><button type="button" data-range="300">5 min</button><button type="button" data-range="900">15 min</button><button type="button" data-range="0">Session</button></div>`;
+function paintRange(){$$('#rangeGroup button').forEach(b=>setAttr(b,'aria-pressed',Number(b.dataset.range)===S.rangeSec))}
+function mount(cur){
+  mounted=cur;charts={};plots={};const p=$('#page');
+  if(cur==='overview'){
+    p.innerHTML=`<section id="hero" class="card hero"></section><section id="rooms" class="rooms"></section>
+      <section class="toolbar"><h2>Rooms compared</h2>${rangeBar}<p class="sub">Each line is one room. Hover or touch a chart to read exact values.</p></section>
+      <div class="two-col"><section class="card chart-card"><header class="card-head"><div><h3>Temperature</h3><p class="card-sub">Degrees Celsius</p></div><div class="legend" id="legT"></div></header><div id="chT" class="chart"></div></section>
+      <section class="card chart-card"><header class="card-head"><div><h3>Humidity</h3><p class="card-sub">Relative humidity, percent</p></div><div class="legend" id="legH"></div></header><div id="chH" class="chart"></div></section></div>
+      <section class="card list-card"><header class="card-head"><div><h3>Time in safe range</h3><p class="card-sub">Share of readings inside each room's limits, for the selected window</p></div></header><div class="comp" id="comp"></div></section>
+      <div class="two-col two-col-wide-right"><section class="card list-card"><header class="card-head"><div><h3>All active alarms</h3><p class="card-sub" id="alCount"></p></div></header><div id="alAll"></div></section>
+      <section class="card list-card"><header class="card-head"><div><h3>Event log</h3><p class="card-sub">Latest alarm starts and clears</p></div></header><ol class="log" id="evAll"></ol></section></div>`;
+    const lg=ROOMS.map(r=>`<span><i style="background:${r.hue}"></i>${r.name}</span>`).join('');
+    $('#legT').innerHTML=lg;$('#legH').innerHTML=lg;
+    charts.t=new Chart($('#chT'),{unit:'°C',dec:1,label:'Temperature by room',domain:padDomain(2)});
+    charts.h=new Chart($('#chH'),{unit:'% RH',dec:0,label:'Humidity by room',domain:padDomain(5,0,100)});
+  }else if(BYSLUG[cur]){
+    const r=BYSLUG[cur];
+    p.innerHTML=`<section id="hero" class="card hero"></section><section id="tiles" class="tiles"></section>
+      <div class="two-col"><section class="card list-card" id="cam"></section><section class="card list-card" id="unit"></section></div>
+      <section class="toolbar"><h2>Trends</h2>${rangeBar}<p class="sub">Shaded band is the safe range. Red marks readings outside it, rings mark anomalies.</p></section>
+      <section class="card chart-card"><header class="card-head"><div><h3>Temperature</h3><p class="card-sub">Degrees Celsius · DHT11</p></div></header><div id="chT" class="chart chart-tall"></div></section>
+      <div class="two-col"><section class="card chart-card"><header class="card-head"><div><h3>Humidity</h3><p class="card-sub">Relative humidity, percent</p></div></header><div id="chH" class="chart"></div></section>
+      <section class="card chart-card"><header class="card-head"><div><h3>Light</h3><p class="card-sub">Raw LDR. Low value = bright.</p></div></header><div id="chL" class="chart"></div></section></div>
+      <section class="toolbar"><h2>Analysis</h2><p class="sub">Calculated from the readings in the selected window.</p></section>
+      <section class="stats" id="stats"></section>
+      <div class="two-col"><section class="card chart-card"><header class="card-head"><div><h3>Distribution</h3><p class="card-sub" id="histSub">How often each value occurred</p></div>
+        <div class="segmented" id="hmGroup" role="group" aria-label="Metric"><button type="button" data-hm="temp">Temp</button><button type="button" data-hm="hum">Humidity</button><button type="button" data-hm="ldr">Light</button></div></header><div id="pHist" class="chart"></div></section>
+      <section class="card chart-card"><header class="card-head"><div><h3>Temperature vs humidity</h3><p class="card-sub" id="scSub">Each dot is one reading</p></div></header><div id="pSc" class="chart"></div></section></div>
+      <div class="two-col two-col-wide-right"><section class="card list-card"><header class="card-head"><div><h3>Room alarms</h3><p class="card-sub" id="rAlCount"></p></div></header><div id="rAl"></div>
+        <header class="card-head" style="margin-top:18px"><div><h3>Event log</h3><p class="card-sub">Alarm starts and clears for this room</p></div></header><ol class="log" id="rEv"></ol></section>
+      <section class="card list-card"><header class="card-head"><div><h3>Latest readings</h3><p class="card-sub">Newest first</p></div></header><div class="table-wrap"><table><thead><tr><th>Time</th><th class="num">Temp °C</th><th class="num">Hum %</th><th class="num">Light</th><th>Status</th></tr></thead><tbody id="rd"></tbody></table></div></section></div>`;
+    charts.t=new Chart($('#chT'),{unit:'°C',dec:1,label:'Temperature',lim:()=>r.temp,domain:padDomain(2)});
+    charts.h=new Chart($('#chH'),{unit:'% RH',dec:0,label:'Humidity',lim:()=>r.hum,domain:padDomain(5,0,100)});
+    charts.l=new Chart($('#chL'),{unit:'ADC',dec:0,label:'Light',lim:()=>r.ldr,domain:padDomain(40,0,1023)});
+    plots.h=new Plot($('#pHist'),histFn);plots.s=new Plot($('#pSc'),scatterFn);
+  }else if(cur==='log'){
+    p.innerHTML=`<section class="card list-card"><header class="card-head"><div><h3>Alarm log</h3><p class="card-sub">Events seen while this page was open</p></div></header>
+      <div class="filters"><select id="fr" aria-label="Room"><option value="all">All rooms</option>${ROOMS.map(r=>`<option value="${r.id}" ${LOGF.room===r.id?'selected':''}>${r.name}</option>`).join('')}</select>
+      <select id="fl" aria-label="Level"><option value="all">All levels</option>${['critical','warning','info'].map(x=>`<option value="${x}" ${LOGF.level===x?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></div>
+      <ol class="log" id="logrows" style="max-height:none"></ol></section>`;
+  }else{
+    const rows=[['FLAME','Room unit','critical','Flame sensor triggered'],['CAM_FIRE','AI camera','critical','Camera detects fire'],['CAM_SMOKE','AI camera','warning / critical','Critical when confirmed by flame sensor, high temperature or camera fire'],['TEMP_HIGH / TEMP_LOW','Room unit','warning','Temperature outside the room limits'],['HUM_HIGH / HUM_LOW','Room unit','warning','Humidity outside the room limits'],['BRIGHT_LIGHT','Room unit','warning','LDR reading below the minimum (inverted sensor)'],['DHT_FAULT / LDR_FAULT','Room unit','warning','Sensor failure'],['UNIT_OFFLINE / NO_DATA','System','warning','No fresh packet. The page shows NON.'],['ARDUINO_OFFLINE','Room unit','warning','ESP32 receives nothing from the Nano'],['CAM_MOTION','AI camera','notice','Motion in the room']];
+    p.innerHTML=`<section class="card list-card"><header class="card-head"><div><h3>How the system works</h3></div></header><div class="flow">
+      <div class="node"><h4>Room unit</h4><p>Arduino Nano reads DHT11, LDR and flame sensor and drives buzzer and RGB LED. The ESP32 shows the LCD and uploads every 2.5 s with a timestamp.</p></div><div class="arr">telemetry<br>→</div>
+      <div class="node"><h4>Firebase Realtime DB</h4><p class="mono">/rooms/&lt;id&gt;/telemetry<br>/rooms/&lt;id&gt;/vision<br>/alarm_log/&lt;id&gt;</p></div><div class="arr">read<br>→</div>
+      <div class="node"><h4>Desktop app and this page</h4><p>The desktop app runs the YOLO fire, smoke and person models and writes the vision node. This page reads the same data.</p></div></div>
+      <p class="hint">A reading counts as NON when its timestamp differs from the current time by more than 15 s, when the timestamp is 1970, or when nothing arrived. Charts and statistics use readings collected while this page is open and are kept in this browser for up to 6 hours.</p></section>
+      <section class="card list-card"><header class="card-head"><div><h3>Alarm catalogue</h3></div></header><div class="table-wrap"><table><thead><tr><th>Code</th><th>Source</th><th>Level</th><th>Meaning</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td class="wrap">${x[3]}</td></tr>`).join('')}</tbody></table></div></section>
+      <section class="card list-card"><header class="card-head"><div><h3>Safe ranges per room</h3></div></header><div class="table-wrap"><table><thead><tr><th>Room</th><th>Temperature</th><th>Humidity</th><th>Light</th></tr></thead><tbody>${ROOMS.map(r=>`<tr><td style="font-family:var(--font-sans);color:var(--ink)">${r.name}</td><td>${r.temp[0]}–${r.temp[1]} °C</td><td>${r.hum[0]}–${r.hum[1]} %</td><td>LDR &gt; ${r.ldr[0]}</td></tr>`).join('')}</tbody></table></div><p class="hint">Limits match the desktop app config and the firmware ROOM_PROFILE.</p></section>`;
+  }
+  paintRange();$$('#hmGroup button').forEach(b=>setAttr(b,'aria-pressed',b.dataset.hm===S.hmetric));
+}
+function update(now){
+  const cur=route();
+  renderConn();renderNav(cur);
+  if(mounted!==cur)mount(cur);
+  const t0=S.rangeSec>0?now-S.rangeSec*1000:Math.min(now-60000,...ROOMS.map(r=>S.rooms[r.id].hist.length?S.rooms[r.id].hist[0].t:now));
+  if(cur==='overview'){
+    const h=heroOverview(),hero=$('#hero');setAttr(hero,'data-level',h.level);setHTML(hero,h.html);
+    setHTML($('#rooms'),roomCards());
+    charts.t.setData(ROOMS.map(r=>({name:r.name,color:r.hue,pts:windowPts(S.rooms[r.id],'temp',now)})),t0,now);
+    charts.h.setData(ROOMS.map(r=>({name:r.name,color:r.hue,pts:windowPts(S.rooms[r.id],'hum',now)})),t0,now);
+    setHTML($('#comp'),compCard());
+    const all=allAlarms();$('#alCount').textContent=all.length+' active';
+    setHTML($('#alAll'),all.length?'<ul class="alist">'+all.map(a=>`<li class="${a.level}"><span class="c">${esc(BYID[a.room].name)}</span><span class="c">${esc(a.code)}</span><span class="t">${esc(a.text)}</span></li>`).join('')+'</ul>':'<p class="none">Nothing needs attention.</p>');
+    setHTML($('#evAll'),eventsHTML(S.events,true));
+  }else if(BYSLUG[cur]){
+    const r=BYSLUG[cur],R=S.rooms[r.id];
+    const h=heroRoom(r),hero=$('#hero');setAttr(hero,'data-level',h.level);setHTML(hero,h.html);
+    setHTML($('#tiles'),tilesRoom(r));setHTML($('#cam'),camCard(r));setHTML($('#unit'),unitCard(r));
+    const mk=(m,key)=>{const a=analyze(R,m,r,now);return windowPts(R,key,now).map(p=>({...p,a:a.ok&&a.anom.has(p.t)}))};
+    charts.t.setData([{color:'var(--temp)',pts:mk(METRICS.temp,'temp')}],t0,now);
+    charts.h.setData([{color:'var(--hum)',pts:mk(METRICS.hum,'hum')}],t0,now);
+    charts.l.setData([{color:'var(--gas)',pts:mk(METRICS.ldr,'ldr')}],t0,now);
+    setHTML($('#stats'),statCards(r));
+    const m=METRICS[S.hmetric],vals=windowPts(R,m.key,now).map(p=>p.v);
+    plots.h.update({vals,lim:m.lim(r),color:m.color});
+    $('#histSub').textContent=`${m.name} (${m.unit}). Count of readings per value band, ${vals.length} readings.`;
+    const pairs=R.hist.filter(p=>p.t>=(S.rangeSec>0?now-S.rangeSec*1000:0)&&isNum(p.temp)&&isNum(p.hum));
+    const step=Math.max(1,Math.ceil(pairs.length/500)),sp=pairs.filter((_,i)=>i%step===0||i===pairs.length-1)
+      .map(p=>({x:p.temp,y:p.hum,bad:outOf(p.temp,r.temp)||outOf(p.hum,r.hum)}));
+    plots.s.update({pts:sp,rx:r.temp,ry:r.hum});
+    const rr=pearson(pairs.map(p=>p.temp),pairs.map(p=>p.hum));
+    $('#scSub').textContent=rr==null?'Each dot is one reading. Shaded box is the safe zone.':`Correlation r = ${rr.toFixed(2)} (${Math.abs(rr)<.3?'weak':Math.abs(rr)<.7?'moderate':'strong'}${rr<0?', inverse':''}). Shaded box is the safe zone.`;
+    $('#rAlCount').textContent=(R.online?R.alarms.length:0)+' active';
+    setHTML($('#rAl'),R.online||R.alarms.length?alarmList(R.alarms):'<p class="none">No fresh readings</p>');
+    setHTML($('#rEv'),eventsHTML(S.events.filter(e=>e.room===r.id),false));
+    setHTML($('#rd'),readingsHTML(r));
+  }else if(cur==='log'){
+    const l=S.events.filter(e=>(LOGF.room==='all'||e.room===LOGF.room)&&(LOGF.level==='all'||e.level===LOGF.level));
+    setHTML($('#logrows'),eventsHTML(l,true).replace('slice',''));
+  }
+  const crit=allAlarms().some(a=>a.level==='critical');
+  document.title=crit?'CRITICAL · Smart Archive Hub':'Smart Archive Hub';
+  $('#logo').innerHTML=ic('hub',22);
+}
+
+/* ================= controls ================= */
+$('#page').addEventListener('click',e=>{
+  const rb=e.target.closest('#rangeGroup button');
+  if(rb){S.rangeSec=Number(rb.dataset.range);paintRange();update(Date.now());return}
+  const hb=e.target.closest('#hmGroup button');
+  if(hb){S.hmetric=hb.dataset.hm;$$('#hmGroup button').forEach(b=>setAttr(b,'aria-pressed',b===hb));update(Date.now())}
+});
+$('#page').addEventListener('change',e=>{
+  if(e.target.id==='fr'){LOGF.room=e.target.value;update(Date.now())}
+  if(e.target.id==='fl'){LOGF.level=e.target.value;update(Date.now())}
+});
+function curTheme(){const s=document.documentElement.getAttribute('data-theme');return s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+function paintTheme(){const d=curTheme()==='dark';const b=$('#themeBtn');b.innerHTML=ic(d?'sun':'moon',18);b.setAttribute('aria-label',d?'Switch to light theme':'Switch to dark theme')}
+$('#themeBtn').addEventListener('click',()=>{const n=curTheme()==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',n);LS.set('sah.theme',n);paintTheme()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintTheme);
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);update(Date.now())});
+window.addEventListener('pagehide',saveHist);
+
+/* ================= start ================= */
+{const th=LS.get('sah.theme','');if(th==='dark'||th==='light')document.documentElement.setAttribute('data-theme',th)}
+initState();paintTheme();
+let lastSave=0;
 async function tick(){
   await poll();
-  evaluate(Date.now());render();
+  const now=Date.now();
+  evaluate(now);update(now);
+  if(now-lastSave>15000){lastSave=now;saveHist()}
 }
-resetState();
 tick();
-setInterval(tick,1000);
+setInterval(tick,POLL_MS);
 })();
 </script>
 
