@@ -1,3 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}html{-webkit-text-size-adjust:100%}body{margin:0;font-size:14px}</style>
 <title>Smart Archive Hub</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="claude:search" content="Web dashboard for Smart Archive Hub, an IoT and AI-camera monitoring system for three heritage storage rooms: paper archive, film vault and paintings store. Shows live temperature, humidity, light, flame and camera alarms per room with charts, event log. Looks like an environmental monitoring control room dashboard.">
@@ -188,6 +194,8 @@ tr:last-child td{border-bottom:0}
 @media (max-width:520px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sensor .val{font-size:28px}}
 </style>
 
+</head>
+<body>
 <header class="top">
   <div class="brand">
     <div class="logo"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 8l8-4 8 4v11H4z"/><path d="M9 19v-6h6v6M4 8h16"/></svg></div>
@@ -556,3 +564,6 @@ tick();
 setInterval(tick,1000);
 })();
 </script>
+
+</body>
+</html>
