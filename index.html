@@ -1,0 +1,558 @@
+<title>Smart Archive Hub</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Web dashboard for Smart Archive Hub, an IoT and AI-camera monitoring system for three heritage storage rooms: paper archive, film vault and paintings store. Shows live temperature, humidity, light, flame and camera alarms per room with charts, event log. Looks like an environmental monitoring control room dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout concept: control-room dashboard. Left rail of rooms with live status, main stage with a global alarm banner,
+   then per-room instrument panels. Dark palette mirrors the desktop app; light palette is a cool paper grey. */
+:root{
+  --bg:#e9edf2; --panel:#f5f7fa; --card:#ffffff; --line:#d3d9e2; --muted:#586377; --text:#111827;
+  --accent:#1f56d6; --accent-soft:#e3ebfd; --ok:#0b8a5f; --warn:#a96300; --crit:#cf2b2b; --info:#1f56d6;
+  --ok-soft:#dcf3ea; --warn-soft:#fbeed2; --crit-soft:#fadcdc;
+  --f-display:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c0e16; --panel:#121520; --card:#1a1e2b; --line:#2c3345; --muted:#97a3b8; --text:#f1f5f9;
+    --accent:#6ba3ff; --accent-soft:#1c2a4a; --ok:#2fd39b; --warn:#f5a623; --crit:#ff6464; --info:#6ba3ff;
+    --ok-soft:#10372c; --warn-soft:#3b2c0e; --crit-soft:#431a1d; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c0e16; --panel:#121520; --card:#1a1e2b; --line:#2c3345; --muted:#97a3b8; --text:#f1f5f9;
+  --accent:#6ba3ff; --accent-soft:#1c2a4a; --ok:#2fd39b; --warn:#f5a623; --crit:#ff6464; --info:#6ba3ff;
+  --ok-soft:#10372c; --warn-soft:#3b2c0e; --crit-soft:#431a1d; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:14px;line-height:1.5;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);margin:0;font-weight:700;text-wrap:balance}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:16px;max-width:1360px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;margin-right:auto}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.logo svg{width:20px;height:20px}
+.brand h1{font-size:19px;letter-spacing:-.01em}
+.brand p{margin:0;color:var(--muted);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12px;background:var(--panel);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.info{background:var(--info)}.dot.warning{background:var(--warn)}.dot.critical{background:var(--crit)}.dot.off{background:var(--muted)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* shell */
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;max-width:1360px;margin:0 auto;padding-bottom:48px}
+.rail{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px;align-self:start}
+.rail .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 12px 4px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;border:1px solid transparent;color:var(--muted);font-weight:500;min-width:0}
+.nav:hover{background:var(--panel)}
+.nav[aria-current="page"]{background:var(--card);border-color:var(--line);color:var(--text)}
+.nav .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav .cnt{font-family:var(--f-mono);font-size:11px;background:var(--crit-soft);color:var(--crit);border-radius:99px;padding:0 7px}
+.stage{min-width:0;display:flex;flex-direction:column;gap:18px}
+
+/* banner */
+.banner{border:1px solid var(--line);border-left-width:5px;border-radius:12px;background:var(--card);padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+.banner.ok{border-left-color:var(--ok)}.banner.info{border-left-color:var(--info)}.banner.warning{border-left-color:var(--warn);background:var(--warn-soft)}.banner.critical{border-left-color:var(--crit);background:var(--crit-soft)}
+.banner h2{font-size:16px;display:flex;align-items:center;gap:10px}
+.banner .tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;background:var(--card);color:var(--text)}
+.tag.warning{border-color:var(--warn);color:var(--warn)}.tag.critical{border-color:var(--crit);color:var(--crit)}.tag.info{border-color:var(--info);color:var(--info)}
+@media (prefers-reduced-motion:no-preference){.banner.critical .dot{animation:pulse 1.1s ease-in-out infinite}}
+@keyframes pulse{50%{opacity:.25}}
+
+/* panels */
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.panel>h3{font-size:14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel>h3 small{font-family:var(--f-body);font-weight:400;color:var(--muted);font-size:12px}
+.pill{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.info{color:var(--info)}.pill.warning{color:var(--warn)}.pill.critical{color:var(--crit)}.pill.off{color:var(--muted)}
+
+/* room card */
+.rcard{display:flex;flex-direction:column;gap:12px;border-width:2px}
+.rcard.warning{border-color:var(--warn)}.rcard.critical{border-color:var(--crit)}.rcard.info{border-color:var(--info)}
+.rhead{display:flex;align-items:center;gap:10px}
+.rhead h3{font-size:16px;flex:1;min-width:0}
+.note{color:var(--muted);font-size:12px;margin:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center}
+.metric span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.metric b{font-family:var(--f-mono);font-size:15px;font-weight:500}
+.metric.bad b{color:var(--warn)}.metric.stale b{color:var(--muted)}
+.alist{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.alist li{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--panel)}
+.alist li.warning{background:var(--warn-soft)}.alist li.critical{background:var(--crit-soft)}.alist li.info{background:var(--accent-soft)}
+.alist .c{font-family:var(--f-mono);font-size:11px;font-weight:500;padding-top:2px;white-space:nowrap}
+.alist li.warning .c{color:var(--warn)}.alist li.critical .c{color:var(--crit)}.alist li.info .c{color:var(--info)}
+.alist .t{min-width:0;overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:13px;padding:8px 2px}
+.rfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.go{color:var(--accent);font-weight:600}
+
+/* room view */
+.rtitle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.rtitle h2{font-size:24px}
+.sensor .val{font-family:var(--f-mono);font-size:34px;font-weight:500;line-height:1.1}
+.sensor .val small{font-size:15px;color:var(--muted)}
+.sensor.bad .val{color:var(--warn)}.sensor.stale .val{color:var(--muted)}
+.sensor .range{font-size:12px;color:var(--muted);margin:2px 0 12px}
+.gauge{position:relative;height:8px;border-radius:5px;background:var(--line)}
+.gauge .safe{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.35;border-radius:5px}
+.gauge .mark{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--text)}
+.gauge .mark.bad{background:var(--warn)}
+.gscale{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:10px;color:var(--muted);margin-top:6px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px 14px}
+.kv div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kv div b{font-family:var(--f-mono);font-weight:500;font-size:15px}
+.kv .y b{color:var(--crit)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.vtile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.vtile span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block}
+.vtile b{font-family:var(--f-mono);font-weight:500;font-size:20px}
+.vtile.hit{border-color:var(--crit);background:var(--crit-soft)}.vtile.hit b{color:var(--crit)}
+.vtile.mo.hit{border-color:var(--info);background:var(--accent-soft)}.vtile.mo.hit b{color:var(--info)}
+.hint{font-size:12px;color:var(--muted);margin:10px 0 0}
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart .gl{stroke:var(--line);stroke-width:1}
+svg.chart text{fill:var(--muted);font-family:var(--f-mono);font-size:12px}
+svg.chart .band{fill:var(--ok);opacity:.1}
+svg.chart .lim{stroke:var(--warn);stroke-width:1;stroke-dasharray:4 3}
+svg.chart .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg.chart .area{fill:var(--accent);opacity:.1}
+.cstats{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.cstats b{color:var(--text);font-family:var(--f-mono);font-weight:500}
+
+/* logs */
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.m{font-family:var(--f-mono);font-size:12px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.lv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filters select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+
+/* about */
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+.node{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.node h4{margin:0 0 4px;font-family:var(--f-display);font-size:14px}
+.node p{margin:0;color:var(--muted);font-size:12px}
+.arr{align-self:center;font-family:var(--f-mono);color:var(--muted);font-size:11px;text-align:center;max-width:110px}
+.prose{max-width:70ch;margin:0 0 10px;color:var(--text)}
+.prose.m{color:var(--muted)}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr);gap:12px}
+  .rail{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .rail .lbl{display:none}
+  .nav{flex:none;border-color:var(--line);background:var(--panel)}
+  .flow{grid-template-columns:1fr}
+  .arr{max-width:none}
+}
+.nav .sn{display:none}
+@media (max-width:700px){
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .top{padding-block:12px;gap:8px 12px}
+  .brand h1{font-size:17px}.brand p{display:none}
+  .btn,.chip{min-height:36px}
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:20;flex-direction:row;justify-content:space-around;gap:0;overflow:visible;
+    background:var(--panel);border-top:1px solid var(--line);
+    padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+  .nav{flex:1;flex-direction:column;gap:2px;padding:6px 2px;min-height:52px;justify-content:center;position:relative;background:none;border:0;font-size:10.5px}
+  .nav[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+  .nav .nm{display:none}.nav .sn{display:block}
+  .nav .dot{position:absolute;top:8px;left:calc(50% - 20px)}
+  .nav .cnt{position:absolute;top:2px;right:calc(50% - 30px);font-size:10px;padding:0 5px}
+  .panel{padding:14px}
+  .rtitle h2{font-size:21px}
+  .sensor .val{font-size:30px}
+  .g3,.g2{grid-template-columns:minmax(0,1fr)}
+  .banner{padding:12px 14px}
+  select,button,a.go{min-height:40px}
+  td,th{padding:6px 8px}
+}
+@media (max-width:520px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sensor .val{font-size:28px}}
+</style>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo"><svg class="ico" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 8l8-4 8 4v11H4z"/><path d="M9 19v-6h6v6M4 8h16"/></svg></div>
+    <div><h1>Smart Archive Hub</h1><p>Heritage storage monitoring · 3 rooms</p></div>
+  </div>
+  <span class="chip" id="connchip"><i class="dot"></i><span id="conntxt">Connecting…</span></span>
+  <button class="btn" id="themebtn" type="button">Theme</button>
+</header>
+
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Sections"></nav>
+  <main class="stage">
+    <section id="banner"></section>
+    <section id="view"></section>
+  </main>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---------------- config (mirrors config.py) ---------------- */
+const DEFAULT_URL='https://test-dcf45-default-rtdb.firebaseio.com';
+const STALE_MS=10000, VIS_STALE_MS=8000, WINDOW_MS=5*60*1000;
+const RANK={ok:0,info:1,warning:2,critical:3};
+const LVL={ok:'Normal',info:'Notice',warning:'Warning',critical:'Critical'};
+const ICON={
+  paper:'<svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg>',
+  film:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+  paintings:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>',
+  overview:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
+  log:'<svg class="ico" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
+  about:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'
+};
+const ROOMS=[
+  {id:'paper_archive',slug:'paper',name:'Paper Archive',icon:'paper',temp:[15,26],hum:[30,55],ldr:[100,null],motion:'info',note:'Documents / books — keep cool, moderately dry, dark'},
+  {id:'film_vault',slug:'film',name:'Film Vault',icon:'film',temp:[8,21],hum:[20,50],ldr:[100,null],motion:'info',note:'Film stock — cool & dry (ISO 18911 style), dark'},
+  {id:'paintings_store',slug:'paintings',name:'Paintings Store',icon:'paintings',temp:[18,24],hum:[40,60],ldr:[100,null],motion:'info',note:'Paintings — stable temperature, 40–60 % RH, low light'}
+];
+const BYID=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
+const BYSLUG=Object.fromEntries(ROOMS.map(r=>[r.slug,r]));
+
+/* ---------------- helpers ---------------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const isNum=v=>typeof v==='number'&&isFinite(v);
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
+const p2=n=>String(n).padStart(2,'0');
+const hms=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())};
+const dur=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h '+p2(m)+'m':m+'m '+p2(s%60)+'s'};
+const worst=a=>a.reduce((l,x)=>RANK[x.level]>RANK[l]?x.level:l,'ok');
+
+/* ---------------- state ---------------- */
+const fbUrl=DEFAULT_URL; // change this line to point at another Firebase project
+const S={rooms:{},events:[],active:new Map(),conn:{state:'connecting',msg:''},packets:0};
+let LOGF={room:'all',level:'all'};
+let polling=false;
+
+function resetState(){
+  S.events=[];S.active=new Map();S.packets=0;
+  ROOMS.forEach(r=>{S.rooms[r.id]={tele:null,vision:null,teleKey:'__unset__',teleAt:0,visSeq:undefined,visAt:0,hist:[],alarms:[],online:false,vis:{state:'off',note:''}}});
+}
+
+/* ---------------- ingest (what the desktop app's FirebaseSync does) ---------------- */
+function ingest(rid,tele,vision,now){
+  const R=S.rooms[rid];
+  const key=tele?JSON.stringify(tele):null;
+  if(R.teleKey==='__unset__'){R.teleKey=key;R.teleAt=now;if(tele)pushHist(R,tele,now);}
+  else if(key!==R.teleKey){R.teleKey=key;R.teleAt=now;if(tele)pushHist(R,tele,now);}
+  R.tele=tele;
+  const vs=vision?vision.seq:null;
+  if(R.visSeq===undefined||vs!==R.visSeq){R.visSeq=vs;R.visAt=now;}
+  R.vision=vision;
+}
+function pushHist(R,t,now){
+  const dht=t.dht_failed,ldr=t.ldr_failed;
+  R.hist.push({t:now,temp:dht?null:num(t.temperature),hum:dht?null:num(t.humidity),ldr:ldr?null:num(t.ldr)});
+  if(R.hist.length>400)R.hist.shift();
+}
+
+/* The ESP32 stamps every packet with its NTP clock as Egypt local time (UTC+2, no DST).
+   Compare that stamp with the current time: if they differ by more than TS_TOLERANCE_MS, there are no readings (NON). */
+const TS_TOLERANCE_MS=15000, DEVICE_UTC_OFFSET_MS=2*3600*1000;
+function stampAgeMs(ts,now){
+  if(typeof ts!=='string'||ts.startsWith('1970'))return null;
+  const t=Date.parse(ts+'Z');if(!isFinite(t))return null;
+  return (now+DEVICE_UTC_OFFSET_MS)-t;
+}
+function teleFresh(R,now){
+  const a=stampAgeMs(R.tele&&R.tele.timestamp,now);
+  if(a===null)return (now-R.teleAt)<STALE_MS;     // no usable stamp: fall back to "packet changed recently"
+  R.stampAge=a;
+  return Math.abs(a)<=TS_TOLERANCE_MS;
+}
+/* ---------------- alarms (port of alarms.py build_alarms) ---------------- */
+function buildAlarms(room,tele,online,vis){
+  const out=[];const add=(source,code,level,text)=>out.push({room:room.id,source,code,level,text});
+  let flame=false,tempHigh=false;
+  if(!tele)add('system','NO_DATA','warning','No telemetry received from the room unit yet');
+  else if(!online)add('system','UNIT_OFFLINE','warning','Room unit offline — telemetry stopped');
+  else{
+    flame=!!tele.flame;
+    if(flame)add('sensor','FLAME','critical','Flame sensor triggered');
+    if(tele.arduino_online===false)add('system','ARDUINO_OFFLINE','warning','Arduino link lost (ESP32 receives no data)');
+    const dhtBad=!!tele.dht_failed,ldrBad=!!tele.ldr_failed;
+    if(dhtBad)add('sensor','DHT_FAULT','warning','DHT11 temperature/humidity sensor fault');
+    if(ldrBad)add('sensor','LDR_FAULT','warning','LDR light sensor fault');
+    const t=num(tele.temperature),h=num(tele.humidity),l=num(tele.ldr);
+    if(!dhtBad&&t!==null){const[lo,hi]=room.temp;
+      if(hi!==null&&t>hi){tempHigh=true;add('sensor','TEMP_HIGH','warning',`Temperature ${t.toFixed(1)} °C above max ${hi} °C`)}
+      else if(lo!==null&&t<lo)add('sensor','TEMP_LOW','warning',`Temperature ${t.toFixed(1)} °C below min ${lo} °C`)}
+    if(!dhtBad&&h!==null){const[lo,hi]=room.hum;
+      if(hi!==null&&h>hi)add('sensor','HUM_HIGH','warning',`Humidity ${h.toFixed(0)} % above max ${hi} %`);
+      else if(lo!==null&&h<lo)add('sensor','HUM_LOW','warning',`Humidity ${h.toFixed(0)} % below min ${lo} %`)}
+    if(!ldrBad&&l!==null&&room.ldr[0]!==null&&l<room.ldr[0])add('sensor','BRIGHT_LIGHT','warning',`Light too bright (LDR ${l.toFixed(0)} < ${room.ldr[0]})`);
+    if(tele.alarm_active&&!out.some(a=>['TEMP_HIGH','TEMP_LOW','HUM_HIGH','HUM_LOW','BRIGHT_LIGHT'].includes(a.code))){
+      const reason=String(tele.alarm_reason||'THRESHOLD');add('sensor',reason,'warning','Room unit alarm: '+reason)}
+  }
+  if(vis.state==='live'){
+    if(vis.fire)add('camera','CAM_FIRE','critical','Camera detected FIRE');
+    if(vis.smoke){const c=flame||tempHigh||vis.fire;add('camera','CAM_SMOKE',c?'critical':'warning','Camera detected SMOKE'+(c?' (confirmed by flame/heat)':''))}
+    if(vis.motion)add('camera','CAM_MOTION',room.motion,'Motion detected in the room');
+  }
+  out.sort((a,b)=>RANK[b.level]-RANK[a.level]);
+  return out;
+}
+
+function evaluate(now){
+  const cur=new Map();
+  ROOMS.forEach(r=>{
+    const R=S.rooms[r.id];
+    R.online=!!R.tele&&teleFresh(R,now);
+    const v=R.vision;
+    if(!v)R.vis={state:'off',note:'No vision data in Firebase'};
+    else if(now-R.visAt>VIS_STALE_MS)R.vis={state:'off',note:'Desktop app not publishing'};
+    else if(!v.camera_online)R.vis={state:'off',note:'Camera off'};
+    else R.vis={state:'live',note:'Camera live',fire:!!v.fire,smoke:!!v.smoke,motion:!!v.motion,persons:v.persons|0,fps:v.fps,updated:v.updated};
+    R.alarms=buildAlarms(r,R.tele,R.online,R.vis);
+    R.alarms.forEach(a=>cur.set(r.id+'|'+a.code,a));
+  });
+  cur.forEach((a,k)=>{if(!S.active.has(k))S.events.unshift({t:now,room:a.room,code:a.code,level:a.level,text:a.text,kind:'start'})});
+  S.active.forEach((a,k)=>{if(!cur.has(k))S.events.unshift({t:now,room:a.room,code:a.code,level:'ok',text:a.code+' cleared',kind:'clear'})});
+  S.active=cur;
+  if(S.events.length>300)S.events.length=300;
+}
+const allAlarms=()=>ROOMS.flatMap(r=>S.rooms[r.id].alarms);
+
+/* ---------------- live polling ---------------- */
+async function poll(){
+  if(polling)return;polling=true;
+  try{
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4000);
+    const r=await fetch(fbUrl.replace(/\/+$/,'')+'/rooms.json',{cache:'no-store',signal:ctl.signal});
+    clearTimeout(to);
+    if(r.ok){const d=(await r.json())||{};const now=Date.now();
+      ROOMS.forEach(rm=>{const n=d[rm.id]||{};ingest(rm.id,n.telemetry||null,n.vision||null,now)});
+      S.conn={state:'live',msg:'Synced'};S.packets++;}
+    else S.conn={state:'error',msg:(r.status===401||r.status===403)?'Auth denied — check database rules':'HTTP '+r.status};
+  }catch(e){S.conn={state:'error',msg:'Cannot reach Firebase from this page'}}
+  polling=false;
+}
+
+/* ---------------- rendering ---------------- */
+const pill=(level,off)=>off?'<span class="pill off"><i class="dot off"></i>Offline</span>':`<span class="pill ${level}"><i class="dot ${level}"></i>${LVL[level]}</span>`;
+function alarmList(list,max){
+  if(!list.length)return '<div class="empty">No active alarms</div>';
+  const shown=max?list.slice(0,max):list;
+  return '<ul class="alist">'+shown.map(a=>`<li class="${a.level}"><span class="c">${esc(a.code)}</span><span class="t">${esc(a.text)}</span></li>`).join('')+
+    (max&&list.length>max?`<li><span class="t">+${list.length-max} more</span></li>`:'')+'</ul>';
+}
+function metrics(r,R){
+  const t=R.tele||{},stale=!R.online||!R.tele;
+  const out=(v,l)=>v!==null&&((l[1]!==null&&v>l[1])||(l[0]!==null&&v<l[0]));
+  const T=num(t.temperature),H=num(t.humidity),L=num(t.ldr);
+  const cell=(label,v,fmt,bad,flt)=>`<div class="metric ${stale?'stale':(flt||bad)?'bad':''}"><span>${label}</span><b>${stale?'NON':v===null?'--':flt?'FAULT':fmt(v)}</b></div>`;
+  return '<div class="metrics">'+
+    cell('Temp',T,v=>v.toFixed(1)+'°',out(T,r.temp),t.dht_failed)+
+    cell('Humidity',H,v=>Math.round(v)+'%',out(H,r.hum),t.dht_failed)+
+    cell('Light',L,v=>Math.round(v),L!==null&&r.ldr[0]!==null&&L<r.ldr[0],t.ldr_failed)+
+    `<div class="metric ${R.vis.state==='live'?'':'stale'}"><span>People</span><b>${R.vis.state==='live'?R.vis.persons:'NON'}</b></div></div>`;
+}
+function roomLevel(R){return R.online?worst(R.alarms):(R.tele?'warning':'warning')}
+function roomCard(r){
+  const R=S.rooms[r.id],lvl=worst(R.alarms);
+  return `<article class="panel rcard ${R.online?lvl:'warning'}">
+    <div class="rhead">${ICON[r.icon]}<h3>${r.name}</h3>${pill(lvl,!R.online)}</div>
+    <p class="note">${r.note}</p>${metrics(r,R)}${alarmList(R.alarms,3)}
+    <div class="rfoot"><span>Camera: ${R.vis.state==='live'?'live · '+(R.vis.fps||0)+' fps':esc(R.vis.note)}</span><a class="go" href="#${r.slug}">Open →</a></div></article>`;
+}
+function bannerHTML(){
+  const all=allAlarms(),lvl=worst(all);
+  const title=lvl==='ok'?'All rooms operating within limits':`${all.length} active alarm${all.length>1?'s':''} · highest level ${LVL[lvl].toLowerCase()}`;
+  const tags=all.slice(0,8).map(a=>`<span class="tag ${a.level}">${esc(BYID[a.room].name)} · ${esc(a.code)}</span>`).join('');
+  return `<div class="banner ${lvl}"><h2><i class="dot ${lvl}"></i>${title}</h2>${tags?`<div class="tags">${tags}</div>`:''}</div>`;
+}
+function eventRows(list,withRoom){
+  if(!list.length)return `<div class="empty">No alarm events yet.</div>`;
+  return `<div class="tablewrap"><table><thead><tr><th>Time</th>${withRoom?'<th>Room</th>':''}<th>Code</th><th>Level</th><th>Message</th></tr></thead><tbody>`+
+    list.slice(0,60).map(e=>`<tr><td class="m">${hms(e.t)}</td>${withRoom?`<td>${esc(BYID[e.room].name)}</td>`:''}<td class="m">${esc(e.code)}</td>
+    <td><span class="lv"><i class="dot ${e.level}"></i>${e.kind==='clear'?'Cleared':LVL[e.level]}</span></td><td>${esc(e.text)}</td></tr>`).join('')+'</tbody></table></div>';
+}
+
+function overview(){
+  const all=allAlarms();
+  return `<div class="grid g3">${ROOMS.map(roomCard).join('')}</div>
+  <div class="grid g2">
+    <div class="panel"><h3>All active alarms<small>${all.length}</small></h3>${all.length?'<ul class="alist">'+all.map(a=>`<li class="${a.level}"><span class="c">${esc(BYID[a.room].name)}</span><span class="c">${esc(a.code)}</span><span class="t">${esc(a.text)}</span></li>`).join('')+'</ul>':'<div class="empty">Nothing needs attention.</div>'}</div>
+    <div class="panel"><h3>Event log<small>latest 8</small></h3>${eventRows(S.events.slice(0,8),true)}</div>
+  </div>`;
+}
+
+function gauge(v,lo,hi,smin,smax,bad){
+  const p=x=>Math.max(0,Math.min(100,(x-smin)/(smax-smin)*100));
+  const a=lo===null?0:p(lo),b=hi===null?100:p(hi);
+  return `<div class="gauge"><i class="safe" style="left:${a}%;width:${b-a}%"></i>${v===null?'':`<b class="mark ${bad?'bad':''}" style="left:${p(v)}%"></b>`}</div><div class="gscale"><span>${smin}</span><span>${smax}</span></div>`;
+}
+function sensorCard(title,v,unit,fmt,lim,smin,smax,rangeTxt,fault,stale,sub){
+  const bad=!stale&&v!==null&&((lim[1]!==null&&v>lim[1])||(lim[0]!==null&&v<lim[0]));
+  return `<div class="panel sensor ${stale?'stale':(bad||fault)?'bad':''}"><h3>${title}<small>${sub||''}</small></h3>
+    <div class="val">${stale?'NON':v===null?'--':fault?'FAULT':fmt(v)}<small> ${(fault||stale)?'':unit}</small></div><div class="range">Safe range: ${rangeTxt}</div>${gauge(stale?null:v,lim[0],lim[1],smin,smax,bad||fault)}</div>`;
+}
+
+function chart(R,key,title,unit,lim,dec){
+  const now=Date.now(),pts=R.hist.filter(p=>isNum(p[key])&&p.t>=now-WINDOW_MS);
+  const NARROW=window.innerWidth<600;const W=NARROW?360:640,H=NARROW?200:190,pl=NARROW?40:46,pr=NARROW?12:16,pt=12,pb=26;
+  if(pts.length<2)return `<div class="panel"><h3>${title}<small>${unit}</small></h3><div class="empty">Collecting data…</div></div>`;
+  const vals=pts.map(p=>p[key]);
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  if(lim[0]!==null)lo=Math.min(lo,lim[0]);if(lim[1]!==null)hi=Math.max(hi,lim[1]);
+  const pad=(hi-lo)*.15||2;const ymin=lo-pad,ymax=hi+pad;
+  const x=t=>pl+(t-(now-WINDOW_MS))/WINDOW_MS*(W-pl-pr);
+  const y=v=>pt+(ymax-v)/(ymax-ymin)*(H-pt-pb);
+  const f=v=>v.toFixed(dec);
+  let g='';
+  for(let i=0;i<=3;i++){const v=ymin+(ymax-ymin)*i/3;g+=`<line class="gl" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end">${f(v)}</text>`}
+  const bTop=y(lim[1]===null?ymax:lim[1]),bBot=y(lim[0]===null?ymin:lim[0]);
+  g+=`<rect class="band" x="${pl}" y="${bTop}" width="${W-pl-pr}" height="${bBot-bTop}"/>`;
+  if(lim[1]!==null)g+=`<line class="lim" x1="${pl}" x2="${W-pr}" y1="${y(lim[1])}" y2="${y(lim[1])}"/><text x="${W-pr-4}" y="${y(lim[1])-4}" text-anchor="end">max ${lim[1]}</text>`;
+  if(lim[0]!==null)g+=`<line class="lim" x1="${pl}" x2="${W-pr}" y1="${y(lim[0])}" y2="${y(lim[0])}"/><text x="${W-pr-4}" y="${y(lim[0])+11}" text-anchor="end">min ${lim[0]}</text>`;
+  const d=pts.map((p,i)=>(i?'L':'M')+x(p.t).toFixed(1)+' '+y(p[key]).toFixed(1)).join(' ');
+  const last=pts[pts.length-1],bad=(lim[1]!==null&&last[key]>lim[1])||(lim[0]!==null&&last[key]<lim[0]);
+  const area=d+` L${x(last.t).toFixed(1)} ${H-pb} L${x(pts[0].t).toFixed(1)} ${H-pb} Z`;
+  g+=`<path class="area" d="${area}"/><path class="ln" d="${d}"/><circle cx="${x(last.t)}" cy="${y(last[key])}" r="4" style="fill:${bad?'var(--warn)':'var(--accent)'}"/>`;
+  g+=`<text x="${pl}" y="${H-8}">−5 min</text>${NARROW?'':`<text x="${(pl+W-pr)/2}" y="${H-8}" text-anchor="middle">−2.5 min</text>`}<text x="${W-pr}" y="${H-8}" text-anchor="end">now</text>`;
+  const mn=Math.min(...vals),mx=Math.max(...vals),av=vals.reduce((a,b)=>a+b,0)/vals.length;
+  return `<div class="panel"><h3>${title}<small>${unit}</small></h3><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} over the last 5 minutes">${g}</svg>
+    <div class="cstats"><span>now <b>${f(last[key])}</b></span><span>min <b>${f(mn)}</b></span><span>avg <b>${f(av)}</b></span><span>max <b>${f(mx)}</b></span></div></div>`;
+}
+
+function roomView(r){
+  const R=S.rooms[r.id],t=R.tele||{},stale=!R.online||!R.tele,lvl=worst(R.alarms),v=R.vis;
+  const T=num(t.temperature),Hm=num(t.humidity),L=num(t.ldr);
+  const ev=S.events.filter(e=>e.room===r.id);
+  const age=(R.tele&&isNum(R.stampAge))?Math.max(0,R.stampAge/1000):(R.teleAt?Math.max(0,(Date.now()-R.teleAt)/1000):null);
+  const tile=(cls,label,val,hit)=>`<div class="vtile ${cls} ${hit?'hit':''}"><span>${label}</span><b>${val}</b></div>`;
+  const live=v.state==='live';
+  return `<div class="rtitle">${ICON[r.icon]}<h2>${r.name}</h2>${pill(lvl,!R.online)}</div>
+  <p class="note" style="margin-top:-8px;padding-left:2px">${r.note}</p>
+  <div class="grid g3">
+    ${sensorCard('Temperature',T,'°C',x=>x.toFixed(1),r.temp,r.temp[0]-8,r.temp[1]+10,`${r.temp[0]}–${r.temp[1]} °C`,t.dht_failed,stale,'DHT11 · ±2 °C')}
+    ${sensorCard('Humidity',Hm,'% RH',x=>Math.round(x),r.hum,0,100,`${r.hum[0]}–${r.hum[1]} % RH`,t.dht_failed,stale,'DHT11 · ±5 %')}
+    ${sensorCard('Light',L,'ADC',x=>Math.round(x),r.ldr,0,1023,`above ${r.ldr[0]} (inverted: low = bright)`,t.ldr_failed,stale,stale||L===null?'LDR':(r.ldr[0]!==null&&L<r.ldr[0]?'too bright':'dark'))}
+  </div>
+  <div class="grid g2">
+    <div class="panel"><h3>AI camera<small>${live?'live · '+(v.fps||0)+' fps':esc(v.note)}</small></h3>
+      <div class="vgrid">${tile('', 'People inside',live?v.persons:'NON',false)}${tile('','Fire',live?(v.fire?'YES':'no'):'NON',live&&v.fire)}${tile('','Smoke',live?(v.smoke?'YES':'no'):'NON',live&&v.smoke)}${tile('mo','Motion',live?(v.motion?'YES':'no'):'NON',live&&v.motion)}</div>
+      <p class="hint">Detection runs in the desktop app (YOLO models) and is published to Firebase. This page shows that result and cannot display the video itself.</p></div>
+    <div class="panel"><h3>Room unit<small>ESP32 + Nano</small></h3>
+      <div class="kv">
+        <div class="${R.online?'':'y'}"><span>Link</span><b>${R.online?'online':'NON'}</b></div>
+        <div><span>Last update</span><b>${age===null?'NON':age<1?'now':dur(age)+' ago'}</b></div>
+        <div><span>Wi-Fi RSSI</span><b>${R.online&&isNum(t.wifi_rssi)?t.wifi_rssi+' dBm':'NON'}</b></div>
+        <div><span>Uptime</span><b>${R.online&&isNum(t.uptime_s)?dur(t.uptime_s):'NON'}</b></div>
+        <div class="${t.arduino_online===false?'y':''}"><span>Arduino link</span><b>${!R.online?'NON':t.arduino_online===false?'lost':t.arduino_online?'ok':'--'}</b></div>
+        <div><span>Packet #</span><b>${R.online&&isNum(t.seq)?t.seq:'NON'}</b></div>
+      </div></div>
+  </div>
+  <div class="panel"><h3>Room alarms<small>${R.alarms.length} active</small></h3>${alarmList(R.alarms)}</div>
+  <div class="grid g2">
+    ${chart(R,'temp','Temperature','°C',r.temp,1)}${chart(R,'hum','Humidity','% RH',r.hum,0)}${chart(R,'ldr','Light (raw LDR)','ADC',r.ldr,0)}
+    <div class="panel"><h3>Room event log<small>${ev.length}</small></h3>${eventRows(ev,false)}</div>
+  </div>`;
+}
+
+function logRows(){
+  const l=S.events.filter(e=>(LOGF.room==='all'||e.room===LOGF.room)&&(LOGF.level==='all'||e.level===LOGF.level));
+  return eventRows(l,true);
+}
+function logView(){
+  return `<div class="panel"><h3>Alarm log<small>this session</small></h3>
+    <div class="filters"><label class="sr" for="fr" style="position:absolute;left:-9999px">Room</label>
+    <select id="fr"><option value="all">All rooms</option>${ROOMS.map(r=>`<option value="${r.id}" ${LOGF.room===r.id?'selected':''}>${r.name}</option>`).join('')}</select>
+    <select id="fl" aria-label="Level"><option value="all">All levels</option>${['critical','warning','info'].map(x=>`<option value="${x}" ${LOGF.level===x?'selected':''}>${LVL[x]}</option>`).join('')}</select></div>
+    <div id="logrows">${logRows()}</div></div>`;
+}
+
+function aboutView(){
+  const rows=[['FLAME','Room unit','critical','Flame sensor triggered'],['CAM_FIRE','AI camera','critical','Camera detects fire'],
+    ['CAM_SMOKE','AI camera','warning / critical','Critical when confirmed by flame sensor, high temperature or camera fire'],
+    ['TEMP_HIGH / TEMP_LOW','Room unit','warning','Temperature outside the room limits'],['HUM_HIGH / HUM_LOW','Room unit','warning','Humidity outside the room limits'],
+    ['BRIGHT_LIGHT','Room unit','warning','LDR reading below the minimum (inverted sensor)'],['DHT_FAULT / LDR_FAULT','Room unit','warning','Sensor failure'],
+    ['UNIT_OFFLINE / NO_DATA','System','warning','No telemetry change for 10 s'],['ARDUINO_OFFLINE','Room unit','warning','ESP32 receives nothing from the Nano'],
+    ['CAM_MOTION','AI camera','notice','Motion in the room (level is configurable per room)']];
+  return `<div class="panel"><h3>How the system works</h3>
+    <div class="flow">
+      <div class="node"><h4>Room unit</h4><p>Arduino Nano reads DHT11, LDR and flame sensor, drives buzzer and RGB LED. ESP32 shows the LCD and uploads every 2.5 s.</p></div>
+      <div class="arr">telemetry<br>→</div>
+      <div class="node"><h4>Firebase Realtime DB</h4><p><span class="num">/rooms/&lt;id&gt;/telemetry</span><br><span class="num">/rooms/&lt;id&gt;/vision</span><br><span class="num">/alarm_log/&lt;id&gt;</span></p></div>
+      <div class="arr">read<br>→</div>
+      <div class="node"><h4>Desktop app and this page</h4><p>The desktop app runs the YOLO fire / smoke / person models per camera and writes the vision node. This page reads the same data.</p></div>
+    </div>
+    <p class="hint">The vision node carries a <span class="num">seq</span> counter. If it stops changing for 8 s the ESP32 and this page ignore it, so a closed app can never leave a stale alarm.</p></div>
+  <div class="panel"><h3>Alarm catalogue</h3><div class="tablewrap"><table><thead><tr><th>Code</th><th>Source</th><th>Level</th><th>Meaning</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="m">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel"><h3>Safe ranges per room</h3><div class="tablewrap"><table><thead><tr><th>Room</th><th>Temperature</th><th>Humidity</th><th>Light</th></tr></thead><tbody>
+    ${ROOMS.map(r=>`<tr><td>${r.name}</td><td class="m">${r.temp[0]}–${r.temp[1]} °C</td><td class="m">${r.hum[0]}–${r.hum[1]} %</td><td class="m">LDR &gt; ${r.ldr[0]}</td></tr>`).join('')}</tbody></table></div>
+    <p class="hint">These limits match the desktop app's config and the firmware's ROOM_PROFILE.</p></div>`;
+}
+
+/* ---------------- shell ---------------- */
+function route(){return (location.hash||'#overview').slice(1)}
+function renderRail(cur){
+  const items=[['overview','Overview','overview',0]].concat(ROOMS.map(r=>[r.slug,r.name,r.icon,S.rooms[r.id]])).concat([['log','Alarm log','log',0],['about','About','about',0]]);
+  const SHORT={overview:'Home',paper:'Paper',film:'Film',paintings:'Paintings',log:'Log',about:'About'};
+  const nav=(s,n,ic,R)=>{let d='',c='';
+    if(R){const lvl=worst(R.alarms);d=`<i class="dot ${R.online?lvl:'off'}"></i>`;if(R.alarms.length)c=`<span class="cnt">${R.alarms.length}</span>`}
+    return `<a class="nav" href="#${s}" ${cur===s?'aria-current="page"':''}>${ICON[ic]}<span class="nm">${n}</span><span class="sn">${SHORT[s]}</span>${d}${c}</a>`};
+  $('#rail').innerHTML='<div class="lbl">Dashboard</div>'+nav(...items[0])+'<div class="lbl">Rooms</div>'+items.slice(1,4).map(i=>nav(...i)).join('')+'<div class="lbl">More</div>'+items.slice(4).map(i=>nav(...i)).join('');
+}
+let lastRoute='';
+function render(){
+  const cur=route();
+  renderRail(cur);
+  $('#banner').innerHTML=bannerHTML();
+  const dot=S.conn.state==='live'?'ok':S.conn.state==='error'?'critical':'info';
+  $('#connchip').firstElementChild.className='dot '+dot;
+  $('#conntxt').textContent=S.conn.state==='live'?'Firebase connected':S.conn.state==='error'?S.conn.msg:'Connecting…';
+  const v=$('#view');
+  if(cur==='log'){
+    if(lastRoute!=='log'||!$('#logrows')){v.innerHTML=logView();bindLog()}else $('#logrows').innerHTML=logRows();
+  }else if(cur==='about'){if(lastRoute!=='about')v.innerHTML=aboutView()}
+  else if(BYSLUG[cur])v.innerHTML=roomView(BYSLUG[cur]);
+  else v.innerHTML=overview();
+  lastRoute=cur;
+}
+function bindLog(){
+  $('#fr').onchange=e=>{LOGF.room=e.target.value;$('#logrows').innerHTML=logRows()};
+  $('#fl').onchange=e=>{LOGF.level=e.target.value;$('#logrows').innerHTML=logRows()};
+}
+
+/* theme */
+$('#themebtn').onclick=()=>{
+  const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme=dark?'light':'dark';LS.set('sah.theme',r.dataset.theme);
+};
+{const th=LS.get('sah.theme','');if(th)document.documentElement.dataset.theme=th}
+window.addEventListener('hashchange',()=>{lastRoute='';render();window.scrollTo(0,0)});
+
+/* main loop */
+async function tick(){
+  await poll();
+  evaluate(Date.now());render();
+}
+resetState();
+tick();
+setInterval(tick,1000);
+})();
+</script>
